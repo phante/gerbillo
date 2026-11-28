@@ -18,23 +18,49 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"gopkg.in/yaml.v3"
 )
 
-type configImporta struct {
-	MySQL struct {
-		Utente    string
-		Password  string
-		Socket    string // socket locale sul server; con [ssh] è quello remoto
-		Indirizzo string // host:porta TCP al posto del socket (MySQL di GitHub Actions per l'anteprima)
-		DBGallery string `toml:"db_gallery"`
-		DBForum   string `toml:"db_forum"`
+// configMySQL è il MySQL di Coppermine, dall'ambiente (#131).
+type configMySQL struct {
+	utente, password string
+	socket           string // socket locale sul server; con ssh è quello remoto
+	indirizzo        string // host:porta TCP al posto del socket (MySQL di GitHub Actions per l'anteprima)
+	dbGallery        string
+	dbForum          string
+	ssh              string // facoltativo: dal Mac il socket del server arriva da un tunnel (es. ubuntu@prdi.it)
+}
+
+func leggiConfigMySQL(a *ambiente) configMySQL {
+	c := configMySQL{utente: a.serve("GERBILLO_MYSQL_USER"), password: a.serve("GERBILLO_MYSQL_PASSWORD"),
+		socket: os.Getenv("GERBILLO_MYSQL_SOCKET"), indirizzo: os.Getenv("GERBILLO_MYSQL_ADDR"),
+		dbGallery: envOr("GERBILLO_MYSQL_DB_GALLERY", "progettodighe_it_gallery"),
+		dbForum:   envOr("GERBILLO_MYSQL_DB_FORUM", "progettodighe_it_forum"), ssh: os.Getenv("GERBILLO_SSH_HOST")}
+	if c.socket == "" && c.indirizzo == "" {
+		a.mancanti = append(a.mancanti, "GERBILLO_MYSQL_SOCKET o GERBILLO_MYSQL_ADDR")
 	}
-	// SSH è opzionale: dal Mac il socket del server arriva da un tunnel.
-	SSH struct {
-		Host string // es. ubuntu@prdi.it
+	return c
+}
+
+// apri si collega al MySQL, con il tunnel ssh se c'è. chiudi chiude connessione e tunnel.
+func (c configMySQL) apri() (db *sql.DB, chiudi func(), err error) {
+	sock, chiudiTunnel := c.socket, func() {}
+	if c.ssh != "" && c.indirizzo == "" {
+		if sock, chiudiTunnel, err = tunnel(c.ssh, sock); err != nil {
+			return nil, nil, err
+		}
 	}
-	Contenuti string // cartella del Repository dei contenuti
+	cfg := mysql.NewConfig()
+	cfg.User, cfg.Passwd, cfg.Net, cfg.Addr = c.utente, c.password, "unix", sock
+	if c.indirizzo != "" {
+		cfg.Net, cfg.Addr = "tcp", c.indirizzo
+	}
+	if db, err = sql.Open("mysql", cfg.FormatDSN()); err != nil {
+		chiudiTunnel()
+		return nil, nil, err
+	}
+	return db, func() { db.Close(); chiudiTunnel() }, nil
 }
 
 // tunnel inoltra il socket MySQL del server su un socket locale con ssh -L.

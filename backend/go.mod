@@ -3,7 +3,6 @@ module github.com/phante/gerbillo/backend
 go 1.27
 
 require (
-	github.com/BurntSushi/toml v1.6.0
 	github.com/gen2brain/webp v0.6.4
 	github.com/go-sql-driver/mysql v1.10.1
 	golang.org/x/image v0.47.0

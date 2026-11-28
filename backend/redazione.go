@@ -695,8 +695,8 @@ func (r *redazione) ricalcola(w http.ResponseWriter, req *http.Request) {
 }
 
 // redazioneAnteprima prepara la modifica diretta nell'anteprima (ADR 0011). L'immagine ha in
-// seme/ l'Importazione dei dati di test, l'Indice delle Entità, testdata/arricchimento e gli
-// argomenti del build della CI. All'avvio il Backend crea in /tmp un Repository dei
+// seme/ l'Importazione dei dati di test, l'Indice delle Entità e testdata/arricchimento; le opzioni
+// del build vengono dall'ambiente, come nella CI (#131). All'avvio il Backend crea in /tmp un Repository dei
 // contenuti con il solo Livello di arricchimento (l'Importazione resta nell'immagine), e i
 // build scrivono in /tmp solo i file diversi dalla Gallery dell'immagine. Senza seme/
 // la modifica non c'è.
@@ -727,17 +727,12 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 			return nil, err
 		}
 	}
-	opzioni, opz, err := leggiArgsBuild(filepath.Join(seme, "build.args"))
-	if err != nil {
-		return nil, err
-	}
-	// GERBILLO_MEDIA: i file di Coppermine da un altro server per la scheda, come il server
-	// finto dei test end-to-end (e2e/media-finto.mjs). Il build della Gallery non cambia.
-	if m := os.Getenv("GERBILLO_MEDIA"); m != "" {
-		opz.media = m
-	}
-	args := append([]string{"build", "-contenuti", contenuti, "-indice", filepath.Join(seme, "indice.json"), "-dist", modifiche, "-confronta", dist,
-		"-redazione", indiceRed}, opzioni...)
+	opz := opzioniDaAmbiente()
+	// Il build del Backend eredita l'ambiente, con i percorsi del Repository dei contenuti di
+	// /tmp e della Gallery delle modifiche al posto di quelli dell'immagine.
+	args := []string{"build", "-confronta", dist, "-redazione", indiceRed}
+	env := append(os.Environ(), "GERBILLO_CONTENUTI="+contenuti, "GERBILLO_INDICE="+filepath.Join(seme, "indice.json"),
+		"GERBILLO_DIST="+modifiche, "GERBILLO_ARRICCHIMENTO=")
 	eseguibile, err := os.Executable()
 	if err != nil {
 		return nil, err
@@ -759,6 +754,7 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	}
 	r.build = func() error {
 		cmd := exec.Command(eseguibile, args...)
+		cmd.Env = env
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 		return cmd.Run()
 	}

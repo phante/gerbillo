@@ -27,7 +27,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/BurntSushi/toml"
 	"github.com/gen2brain/webp"
 	"golang.org/x/image/draw"
 )
@@ -46,10 +45,13 @@ var varianti = []variante{
 	{"schermo", 1600, 80}, // visualizzatore
 }
 
+// configVarianti viene dall'ambiente (#131): GERBILLO_CONTENUTI, GERBILLO_STORE_COPPERMINE (la
+// cartella albums/ di Coppermine, oppure il suo URL pubblico) e GERBILLO_VARIANTI (la cartella
+// servita come /gallery/f/).
 type configVarianti struct {
 	Contenuti string
-	Originali string // cartella albums/ di Coppermine, oppure il suo URL pubblico
-	Varianti  string // cartella servita come /gallery/f/
+	Originali string
+	Varianti  string
 }
 
 type fotoOriginale struct {
@@ -60,16 +62,13 @@ type fotoOriginale struct {
 
 func generaVarianti(args []string) error {
 	fs := flag.NewFlagSet("varianti", flag.ExitOnError)
-	conf := fs.String("config", "gerbillo.toml", "file di configurazione TOML")
 	campione := fs.Int("campione", 0, "solo una Foto ogni N (0: tutte)")
 	lavori := fs.Int("j", 1, "Foto in parallelo")
 	fs.Parse(args)
-	var c configVarianti
-	if _, err := toml.DecodeFile(*conf, &c); err != nil {
+	var a ambiente
+	c := configVarianti{a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_STORE_COPPERMINE"), a.serve("GERBILLO_VARIANTI")}
+	if err := a.errore(); err != nil {
 		return err
-	}
-	if c.Contenuti == "" || c.Originali == "" || c.Varianti == "" {
-		return errors.New("servono contenuti, originali e varianti nella configurazione")
 	}
 	foto, err := leggiFotoImportate(c.Contenuti)
 	if err != nil {

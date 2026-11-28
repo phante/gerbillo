@@ -43,7 +43,10 @@ jobs:
           mysql -h 127.0.0.1 -u root -e "CREATE USER 'gerbillo_ro'@'%' IDENTIFIED BY 'gerbillo';
             GRANT SELECT ON progettodighe_it_gallery.* TO 'gerbillo_ro'@'%';
             GRANT SELECT ON progettodighe_it_forum.* TO 'gerbillo_ro'@'%';"
-          scripts/anteprima-gallery.sh 127.0.0.1:3306 "$BRANCH @ ${GITHUB_SHA::7}"
+          striscia="$BRANCH @ ${GITHUB_SHA::7}"
+          scripts/anteprima-gallery.sh 127.0.0.1:3306 "$striscia"
+          # La stessa striscia nell'immagine, perché il Backend rifaccia lo stesso build (#131).
+          printf 'STRISCIA<<FINE\n%s\nFINE\n' "$striscia" >> "$GITHUB_ENV"
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
@@ -57,8 +60,9 @@ jobs:
           build-args: |
             BRANCH=${{ github.ref_name }}
             COMMIT=${{ github.sha }}
+            STRISCIA=${{ env.STRISCIA }}
       # Solo sui fallimenti: a build riuscita avvisa già il container dell'anteprima,
-      # che ripartendo con l'immagine nuova manda la password con branch e commit.
+      # che ripartendo con l'immagine nuova manda il link di accesso con branch e commit.
       - name: notifica
         if: failure()
         env:
@@ -118,7 +122,8 @@ jobs:
           mysql -h 127.0.0.1 -u root -e "CREATE USER 'gerbillo_ro'@'%' IDENTIFIED BY 'gerbillo';
             GRANT SELECT ON progettodighe_it_gallery.* TO 'gerbillo_ro'@'%';
             GRANT SELECT ON progettodighe_it_forum.* TO 'gerbillo_ro'@'%';"
-          scripts/anteprima-gallery.sh 127.0.0.1:3306 "test"
+          # Immagini dal server finto degli e2e, come il Backend di e2e/avvia.sh (#131).
+          GERBILLO_ALBUMS_URL=http://127.0.0.1:8092/albums/ scripts/anteprima-gallery.sh 127.0.0.1:3306
       - name: playwright
         working-directory: e2e
         run: |

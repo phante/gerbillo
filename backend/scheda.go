@@ -1,13 +1,11 @@
 package main
 
 // La Foto nella scheda del Backend (#55). La scheda è la stessa tra anteprima e definitivo:
-// usa mini(), schermo() e originale() del build, che con -media restituiscono i file di
+// usa mini(), schermo() e originale() del build, che con GERBILLO_ALBUMS_URL restituiscono i file di
 // Coppermine e altrimenti le Varianti WebP (l'Originale su S3 non è pubblico). Dimensioni
 // e peso si leggono dal file vero, con una richiesta HTTP parziale, e si ricordano.
 
 import (
-	"bufio"
-	"flag"
 	"fmt"
 	"image"
 	_ "image/gif"
@@ -15,7 +13,6 @@ import (
 	_ "image/png"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,27 +20,6 @@ import (
 
 	_ "golang.org/x/image/webp"
 )
-
-// leggiArgsBuild legge le opzioni del build da un file con un argomento per riga (seme/build.args).
-func leggiArgsBuild(p string) ([]string, opzioniBuild, error) {
-	var o opzioniBuild
-	f, err := os.Open(p)
-	if err != nil {
-		return nil, o, err
-	}
-	defer f.Close()
-	var args []string
-	for sc := bufio.NewScanner(f); sc.Scan(); {
-		args = append(args, sc.Text())
-	}
-	fs := flag.NewFlagSet("build.args", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	o.flag(fs)
-	if err := fs.Parse(args); err != nil {
-		return nil, o, fmt.Errorf("%s: %w", p, err)
-	}
-	return args, o, nil
-}
 
 // fileMedia è un file della Foto, come si mostra nella scheda.
 type fileMedia struct {

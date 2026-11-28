@@ -38,8 +38,8 @@ func TestTelegramMandaECancella(t *testing.T) {
 	vecchia := apiTelegram
 	apiTelegram = s.URL
 	defer func() { apiTelegram = vecchia }()
-	t.Setenv("TELEGRAM_TOKEN", "TOK")
-	t.Setenv("TELEGRAM_CHAT_ID", "7")
+	t.Setenv("GERBILLO_TELEGRAM_TOKEN", "TOK")
+	t.Setenv("GERBILLO_TELEGRAM_CHAT_ID", "7")
 
 	id, err := telegram("ciao")
 	if err != nil || id != 42 {
@@ -238,8 +238,8 @@ func TestTelegramErroreSenzaToken(t *testing.T) {
 	vecchio := apiTelegram
 	apiTelegram = s.URL
 	t.Cleanup(func() { apiTelegram = vecchio })
-	t.Setenv("TELEGRAM_TOKEN", "SEGRETO")
-	t.Setenv("TELEGRAM_CHAT_ID", "1")
+	t.Setenv("GERBILLO_TELEGRAM_TOKEN", "SEGRETO")
+	t.Setenv("GERBILLO_TELEGRAM_CHAT_ID", "1")
 	if _, err := telegram("ciao"); err == nil || strings.Contains(err.Error(), "SEGRETO") {
 		t.Errorf("errore: %v", err)
 	}

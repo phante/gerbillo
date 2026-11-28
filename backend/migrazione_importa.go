@@ -11,8 +11,6 @@ package main
 import (
 	"bytes"
 	"cmp"
-	"database/sql"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -21,8 +19,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BurntSushi/toml"
-	"github.com/go-sql-driver/mysql"
 	"gopkg.in/yaml.v3"
 )
 
@@ -30,27 +26,24 @@ func init() { comandi["importa"] = importa }
 
 func importa(args []string) error {
 	fs := flag.NewFlagSet("importa", flag.ExitOnError)
-	conf := fs.String("config", "gerbillo.toml", "file di configurazione TOML")
-	indice := fs.String("indice", "", "Indice delle Entità (JSON), per il rapporto sulla Mappatura")
-	arr := fs.String("arricchimento", "", "cartella sovrapposta al Livello di arricchimento (anteprima: testdata/arricchimento)")
-	pVoc := fs.String("vocabolario", "", "vocabolario controllato (dati/vocabolario.yaml): rifiuta le categories che non conosce")
 	fs.Parse(args)
-	var c configImporta
-	c.MySQL.Socket = "/var/run/mysqld/mysqld.sock"
-	c.MySQL.DBGallery, c.MySQL.DBForum = "progettodighe_it_gallery", "progettodighe_it_forum"
-	if _, err := toml.DecodeFile(*conf, &c); err != nil {
+	// GERBILLO_INDICE (per il rapporto sulla Mappatura), GERBILLO_ARRICCHIMENTO (anteprima:
+	// testdata/arricchimento) e GERBILLO_VOCABOLARIO (dati/vocabolario.yaml: rifiuta le categories
+	// che non conosce) sono facoltative.
+	var a ambiente
+	contenuti := a.serve("GERBILLO_CONTENUTI")
+	my := leggiConfigMySQL(&a)
+	if err := a.errore(); err != nil {
 		return err
 	}
-	if c.Contenuti == "" {
-		return errors.New("contenuti mancante nella configurazione")
-	}
-	liv := nuovoLivello(c.Contenuti, *arr)
+	indice, pVoc := os.Getenv("GERBILLO_INDICE"), os.Getenv("GERBILLO_VOCABOLARIO")
+	liv := nuovoLivello(contenuti, os.Getenv("GERBILLO_ARRICCHIMENTO"))
 	var manuali fileMappature
 	if err := liv.leggi("mappature.yaml", &manuali); err != nil {
 		return err
 	}
-	if *pVoc != "" {
-		voc, err := leggiVocabolario(*pVoc)
+	if pVoc != "" {
+		voc, err := leggiVocabolario(pVoc)
 		if err != nil {
 			return err
 		}
@@ -58,31 +51,17 @@ func importa(args []string) error {
 			return fmt.Errorf("categories fuori dal vocabolario in mappature.yaml:\n%s", strings.Join(fuori, "\n"))
 		}
 	}
-	unite, err := leggiEntita(c.Contenuti, *indice, liv)
+	unite, err := leggiEntita(contenuti, indice, liv)
 	if err != nil {
 		return err
 	}
 	idx := unite.idx
-	sock := c.MySQL.Socket
-	if c.SSH.Host != "" {
-		locale, chiudi, err := tunnel(c.SSH.Host, sock)
-		if err != nil {
-			return err
-		}
-		defer chiudi()
-		sock = locale
-	}
-	cfg := mysql.NewConfig()
-	cfg.User, cfg.Passwd, cfg.Net, cfg.Addr = c.MySQL.Utente, c.MySQL.Password, "unix", sock
-	if c.MySQL.Indirizzo != "" {
-		cfg.Net, cfg.Addr = "tcp", c.MySQL.Indirizzo
-	}
-	db, err := sql.Open("mysql", cfg.FormatDSN())
+	db, chiudi, err := my.apri()
 	if err != nil {
 		return err
 	}
-	defer db.Close()
-	righe, err := leggiCoppermine(db, c.MySQL.DBGallery, c.MySQL.DBForum)
+	defer chiudi()
+	righe, err := leggiCoppermine(db, my.dbGallery, my.dbForum)
 	if err != nil {
 		return err
 	}
@@ -98,14 +77,14 @@ func importa(args []string) error {
 		return err
 	}
 	rap.senzaDecisione = senzaDecisione(righe, decisioni)
-	if err := scrivi(c.Contenuti, foto, rap); err != nil {
+	if err := scrivi(contenuti, foto, rap); err != nil {
 		return err
 	}
 	b, err := yaml.Marshal(righe.album)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(c.Contenuti, "importazione", "album.yaml"), b, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(contenuti, "importazione", "album.yaml"), b, 0o644); err != nil {
 		return err
 	}
 	if len(foto) != len(righe.foto) {
@@ -118,7 +97,7 @@ func importa(args []string) error {
 		fmt.Printf("album: %d, abbinati in automatico %.1f%% (foto %.1f%%), da collegare %d (foto %d)\n",
 			t.album, perc(t.autoAlbum, t.album), perc(t.autoFoto, t.foto), t.faAlbum+t.ambAlbum, m.interni[daCollegare])
 	}
-	return registra(c.Contenuti, "importazione", fmt.Sprintf("importazione: %d foto, %d scritte, %d sparite", rap.totale, rap.scritte, len(rap.spariti)), "")
+	return registra(contenuti, "importazione", fmt.Sprintf("importazione: %d foto, %d scritte, %d sparite", rap.totale, rap.scritte, len(rap.spariti)), "")
 }
 
 // scrivi riscrive solo i YAML cambiati e toglie quelli delle Foto sparite.

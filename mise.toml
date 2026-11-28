@@ -1,3 +1,7 @@
 [tools]
 go = "1.27.3"
 "go:honnef.co/go/tools/cmd/staticcheck" = "0.8.2"
+
+[env]
+# Configurazione locale (ADR 0020, #131): copia .env.esempio in .env, fuori da git.
+_.file = ".env"
