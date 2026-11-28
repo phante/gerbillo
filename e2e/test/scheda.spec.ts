@@ -20,3 +20,11 @@ test('la scheda mostra la Foto e i suoi file', async ({ page }) => {
   // Dimensioni e peso dal file: in locale e in CI quello di e2e/media-finto.mjs.
   await expect(file.locator('tr', { hasText: 'Originale' })).toContainText(/681 × 1024.*kB/);
 });
+
+// #138: «Rigenera le Varianti» rigenera i file della Foto e lo conferma.
+test('rigenera le Varianti dalla scheda', async ({ page }) => {
+  await page.goto('admin/foto/8');
+  await page.getByText('Informazioni tecniche').click();
+  await page.getByRole('button', { name: 'Rigenera le Varianti' }).click();
+  await expect(page.locator('.varianti')).toContainText('Varianti rigenerate.', { timeout: 30_000 });
+});

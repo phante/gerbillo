@@ -24,6 +24,7 @@
   <div hx-get="foto/{{$c.Pid}}/file" hx-trigger="toggle from:closest details once" hx-swap="outerHTML">
     <p class="nota">File: si leggono all'apertura.</p>
   </div>
+  {{if $c.Rigenera}}{{template "varianti" (dict "Pid" $c.Pid)}}{{end}}
 </details>{{end}}
 {{template "modulo" .}}
 {{end}}
@@ -119,3 +120,11 @@
     <td>{{if .Width}}{{.Width}} × {{.Height}}{{else}}—{{end}}</td><td>{{.Peso}}</td>{{end}}
   </tr>{{end}}</tbody>
 </table>{{end}}
+
+{{/* «Rigenera le Varianti» (#138): rigenera subito i file della Foto. La risposta sostituisce
+     il riquadro con l'esito. */}}
+{{define "varianti"}}<form class="varianti mt2" method="post" action="foto/{{.Pid}}/varianti" hx-post="foto/{{.Pid}}/varianti" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <button class="pulsante pulsante-secondario">Rigenera le Varianti</button>
+  {{if .Errore}}<p class="esito errore" role="alert">{{.Errore}}</p>{{end}}
+  {{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>{{end}}
+</form>{{end}}
