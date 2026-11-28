@@ -108,7 +108,7 @@ func scrivi(dir string, foto []fotoYAML, rap *rapporto) error {
 	}
 	presenti := map[string]bool{}
 	for _, f := range foto {
-		presenti[nomeFoto(f.pid)] = true
+		presenti[nomeFoto(strconv.Itoa(f.pid))] = true
 	}
 	voci, err := os.ReadDir(cart)
 	if err != nil {
@@ -128,7 +128,7 @@ func scrivi(dir string, foto []fotoYAML, rap *rapporto) error {
 		return fmt.Errorf("importazione fermata: %d Foto nel dump, ne sparirebbero %d su %d. Se è giusto, togli a mano i YAML in %s", len(foto), sparirebbero, esistenti, cart)
 	}
 	for _, f := range foto {
-		p := filepath.Join(cart, nomeFoto(f.pid))
+		p := filepath.Join(cart, nomeFoto(strconv.Itoa(f.pid)))
 		if vecchio, err := os.ReadFile(p); err == nil && bytes.Equal(vecchio, f.file) {
 			continue
 		}

@@ -227,7 +227,7 @@ func TestTipoMappa(t *testing.T) {
 			Longitudine float64 `json:"longitudine"`
 			Zoom        int     `json:"zoom,omitempty"`
 		}{46.29, 8.30, 0}
-		c.entita[s], per[s] = e, []*fotoPubblicata{{Pid: 1, Formato: "immagine"}}
+		c.entita[s], per[s] = e, []*fotoPubblicata{{Pid: "1", Formato: "immagine"}}
 		slugs = append(slugs, s)
 	}
 	b := &builder{opzioniBuild: opzioniBuild{base: "/g/"}, c: c}
@@ -258,7 +258,7 @@ func TestDaCollegareConSlug(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range c.foto {
-		if f.Pid == 4 && (len(f.Tags) != 0 || !slices.Equal(f.Slug, []string{"dighe/pontesei"}) || f.Geolocation.Regione != "Veneto") {
+		if f.Pid == "4" && (len(f.Tags) != 0 || !slices.Equal(f.Slug, []string{"dighe/pontesei"}) || f.Geolocation.Regione != "Veneto") {
 			t.Errorf("pid 4: %+v", f)
 		}
 	}

@@ -30,7 +30,7 @@ type paginaRicerca struct {
 }
 
 type fotoRicerca struct {
-	Pid     int    `json:"p"`
+	Pid     string `json:"p"`
 	Titolo  string `json:"t"`
 	Meta    string `json:"a,omitempty"` // Entità, Autori, Contributore
 	Tags    string `json:"g,omitempty"` // Tag e Categorie
@@ -102,7 +102,7 @@ func (b *builder) fotoRicerca(f *fotoPubblicata, pos map[string]int) fotoRicerca
 	}
 	g := f.Geolocation
 	mini := b.mini(f)
-	if mini == b.url("f", strconv.Itoa(f.Pid))+"mini.webp" {
+	if mini == b.url("f", f.Pid)+"mini.webp" {
 		mini = ""
 	}
 	return fotoRicerca{

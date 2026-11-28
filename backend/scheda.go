@@ -111,7 +111,7 @@ func (r *redazione) builderScheda() *builder {
 
 // fileFoto risponde a /admin/foto/<pid>/file, che la scheda chiede dopo l'apertura: le
 // richieste ai file possono richiedere qualche secondo.
-func (r *redazione) fileDellaFoto(w http.ResponseWriter, req *http.Request, pid int) {
+func (r *redazione) fileDellaFoto(w http.ResponseWriter, req *http.Request, pid string) {
 	pub, _, _, err := r.fotoDaModificare(pid)
 	if err != nil {
 		http.NotFound(w, req)

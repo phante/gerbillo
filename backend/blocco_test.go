@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -15,12 +16,12 @@ func TestModificaInBlocco(t *testing.T) {
 	v := url.Values{"togli.tags": {"da-collegare"}, "aggiungi.slug": {"dighe/vajont"}, "modo.fonte": {"imposta"}, "valore.fonte": {"Archivio"}}
 	m := leggiModificaBlocco(v)
 	// 4 e 5 sono da collegare, 1 ha già lo slug ma non la Fonte.
-	e, err := r.calcolaBlocco([]int{4, 5, 1}, m)
+	e, err := r.calcolaBlocco([]string{"4", "5", "1"}, m)
 	if err != nil || len(e.file) != 3 || len(e.aPosto) != 0 || e.perCampo["slug"] != 2 || e.perCampo["fonte"] != 3 || e.perCampo["tags"] != 2 {
 		t.Fatalf("anteprima: %+v, %v", e, err)
 	}
 	prima := gitLog(t, r.contenuti, "%H")
-	e, id, err := r.applicaBlocco([]int{4, 5, 1}, m, admin)
+	e, id, err := r.applicaBlocco([]string{"4", "5", "1"}, m, admin)
 	if err != nil || id == "" {
 		t.Fatal(err)
 	}
@@ -36,12 +37,12 @@ func TestModificaInBlocco(t *testing.T) {
 		t.Errorf("4.yaml:\n%s", b)
 	}
 	// Ripetuta, l'operazione trova tutto a posto e non fa commit.
-	if e, id, err := r.applicaBlocco([]int{4, 5, 1}, m, admin); err != nil || id != "" || len(e.aPosto) != 3 {
+	if e, id, err := r.applicaBlocco([]string{"4", "5", "1"}, m, admin); err != nil || id != "" || len(e.aPosto) != 3 {
 		t.Errorf("ripetuta: %+v, %q, %v", e, id, err)
 	}
 	// Uno slug non valido si segnala prima, e non si applica niente.
 	m = leggiModificaBlocco(url.Values{"aggiungi.slug": {"dighe/inventata"}})
-	if e, _, err := r.applicaBlocco([]int{4, 5}, m, admin); err == nil || len(e.errori) != 2 {
+	if e, _, err := r.applicaBlocco([]string{"4", "5"}, m, admin); err == nil || len(e.errori) != 2 {
 		t.Errorf("slug non valido: %+v, %v", e, err)
 	}
 	// Le Operazioni recenti la riconoscono come in blocco, e si annulla.
@@ -61,9 +62,9 @@ func TestModificaInBlocco(t *testing.T) {
 func TestBloccoConfermaEsplicita(t *testing.T) {
 	r := redazioneConIndice(t)
 	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.blocco)
-	molti := make([]int, 501)
+	molti := make([]string, 501)
 	for i := range molti {
-		molti[i] = 100000 + i // pid inesistenti: bastano per la soglia
+		molti[i] = strconv.Itoa(100000 + i) // pid inesistenti: bastano per la soglia
 	}
 	v := url.Values{"pid": {scriviPids(molti)}, "modo.fonte": {"svuota"}}
 	req := httptest.NewRequest("POST", "/admin/blocco/applica", strings.NewReader(v.Encode()))

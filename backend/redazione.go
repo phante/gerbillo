@@ -21,7 +21,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -181,7 +180,7 @@ func (r *redazione) statoBuild() string {
 }
 
 // fotoDaModificare è la Foto pubblicata e quella importata, con cui si confronta.
-func (r *redazione) fotoDaModificare(pid int) (pub, imp *fotoPubblicata, idx []entita, err error) {
+func (r *redazione) fotoDaModificare(pid string) (pub, imp *fotoPubblicata, idx []entita, err error) {
 	st, idx, err := r.strati()
 	if err != nil {
 		return nil, nil, nil, err
@@ -197,8 +196,8 @@ func (r *redazione) strati() (*strati, []entita, error) {
 	return leggiStrati(r.contenuti, r.indice, nuovoLivello(r.contenuti, ""), &album)
 }
 
-func (st *strati) fotoDaModificare(contenuti string, pid int) (pub, imp *fotoPubblicata, err error) {
-	p := filepath.Join(contenuti, "importazione", "foto", strconv.Itoa(pid)+".yaml")
+func (st *strati) fotoDaModificare(contenuti string, pid string) (pub, imp *fotoPubblicata, err error) {
+	p := filepath.Join(contenuti, "importazione", fileFoto(pid))
 	if imp, err = st.importata(p); err != nil {
 		return nil, nil, err
 	}
@@ -210,7 +209,7 @@ func (st *strati) fotoDaModificare(contenuti string, pid int) (pub, imp *fotoPub
 
 // fileNuovo è il file di arricchimento di una Foto dopo una modifica, non ancora scritto.
 type fileNuovo struct {
-	pid            int
+	pid            string
 	rel            string // relativo al Repository dei contenuti
 	vecchio, nuovo []byte // nuovo vuoto: il file si toglie
 	cambiati       []string
@@ -254,7 +253,7 @@ func (r *redazione) scriviERegistra(file []fileNuovo, percorso, msg, autore stri
 
 // impronta è lo sha256 del file di arricchimento di pid: la scheda la manda col modulo, e il
 // salvataggio si rifiuta se nel frattempo il file è cambiato (#86). Vuota se il file non si legge.
-func (r *redazione) impronta(pid int) string {
+func (r *redazione) impronta(pid string) string {
 	b, err := os.ReadFile(filepath.Join(r.contenuti, "arricchimento", fileFoto(pid)))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "" // salva la rifiuta
@@ -267,7 +266,7 @@ var errFotoCambiata = errors.New("la Foto è cambiata dopo che hai aperto la sch
 // salva scrive i valori del modulo e ne fa il commit con autore u. impronta è quella del file
 // da cui è partito il modulo. Restituisce i campi cambiati rispetto alla Foto pubblicata; nessuno
 // vuol dire nessun commit.
-func (r *redazione) salva(pid int, impronta string, modulo map[string]string, u *utente) ([]string, error) {
+func (r *redazione) salva(pid string, impronta string, modulo map[string]string, u *utente) ([]string, error) {
 	r.salvataggio.Lock()
 	defer r.salvataggio.Unlock()
 	if attuale := r.impronta(pid); attuale == "" || impronta != attuale {
@@ -281,7 +280,7 @@ func (r *redazione) salva(pid int, impronta string, modulo map[string]string, u 
 	if err != nil || len(f.cambiati) == 0 {
 		return nil, err
 	}
-	msg := fmt.Sprintf("foto %d: %s\n\nModifica diretta dal Backend (#43).", pid, strings.Join(f.cambiati, ", "))
+	msg := fmt.Sprintf("foto %s: %s\n\nModifica diretta dal Backend (#43).", pid, strings.Join(f.cambiati, ", "))
 	if err := r.scriviERegistra([]fileNuovo{f}, f.rel, msg, autoreCommit(u)); err != nil {
 		return nil, err
 	}
@@ -291,7 +290,7 @@ func (r *redazione) salva(pid int, impronta string, modulo map[string]string, u 
 // prepara calcola il file di arricchimento di pid con i valori che modifica ricava da quelli
 // pubblicati: in arricchimento/foto/<pid>.yaml va solo ciò che differisce dall'Importazione.
 // Nessun campo cambiato vuol dire nessun file da scrivere.
-func (r *redazione) prepara(st *strati, idx []entita, pid int, modifica func(attuali map[string]string) map[string]string) (fileNuovo, error) {
+func (r *redazione) prepara(st *strati, idx []entita, pid string, modifica func(attuali map[string]string) map[string]string) (fileNuovo, error) {
 	pub, imp, err := st.fotoDaModificare(r.contenuti, pid)
 	if err != nil {
 		return fileNuovo{}, err
@@ -475,7 +474,7 @@ func gruppiCategorie(voc *vocabolario, scelte []string) []gruppoCategorie {
 
 // corpoFotoBackend è la scheda di una Foto: il modulo e l'esito dell'ultimo salvataggio.
 type corpoFotoBackend struct {
-	Pid             int
+	Pid             string
 	Impronta        string // del file di arricchimento da cui parte il modulo (#86)
 	Pubblica, Build string
 	Errore, Salvato string
@@ -503,27 +502,26 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 		r.freschezza(w, req)
 		return
 	}
-	if p, ok := strings.CutSuffix(resto, "/file"); ok {
-		if pid, err := strconv.Atoi(p); err == nil {
-			r.fileDellaFoto(w, req, pid)
-			return
-		}
+	// Un pid che non è né cifre né ULID non diventa un nome di file: 404 (#130).
+	if p, ok := strings.CutSuffix(resto, "/file"); ok && pidValido(p) {
+		r.fileDellaFoto(w, req, p)
+		return
 	}
-	pid, err := strconv.Atoi(resto)
-	if err != nil {
+	pid := resto
+	if !pidValido(pid) {
 		http.NotFound(w, req)
 		return
 	}
-	c := corpoFotoBackend{Pid: pid, Pubblica: fmt.Sprintf("../f/%d/", pid)}
+	c := corpoFotoBackend{Pid: pid, Pubblica: "../f/" + pid + "/"}
 	{
 		f := leggiFiltro(req.URL.Query())
 		prima, dopo, pos, tot := r.vicine(pid, f)
 		c.Elenco, c.Pos, c.Tot = "foto/"+f.query(), pos, tot
-		if prima > 0 {
-			c.Prima = fmt.Sprintf("foto/%d%s", prima, f.query())
+		if prima != "" {
+			c.Prima = "foto/" + prima + f.query()
 		}
-		if dopo > 0 {
-			c.Dopo = fmt.Sprintf("foto/%d%s", dopo, f.query())
+		if dopo != "" {
+			c.Dopo = "foto/" + dopo + f.query()
 		}
 	}
 	modulo := map[string]string{}
@@ -602,7 +600,7 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 		mostraFrammento(w, "modulo", c)
 		return
 	}
-	mostraPagina(w, req, "foto", fmt.Sprintf("Foto %d", pid), c)
+	mostraPagina(w, req, "foto", "Foto "+pid, c)
 }
 
 // anteprimaDatazione è la resa in italiano della Datazione mentre si scrive (#51).
@@ -642,21 +640,19 @@ func annoCaricamento(f *fotoPubblicata) int {
 	return time.Now().Year()
 }
 
-var rePidURL = regexp.MustCompile(`/f/(\d+)(?:/|$|\?|#)`)
+var rePidURL = regexp.MustCompile(`/f/([0-9a-z]+)(?:/|$|\?|#)`)
 
 // dove porta il campo della barra (#57), relativo a /admin/foto/: un numero apre la Foto se
 // esiste, l'URL di una pagina pubblica della Foto apre quella Foto, un testo apre l'elenco
 // con il filtro testo libero.
 func (r *redazione) dove(c string) string {
-	pid := -1
-	if n, err := strconv.Atoi(strings.TrimPrefix(c, "#")); err == nil {
-		pid = n
-	} else if m := rePidURL.FindStringSubmatch(c); m != nil {
-		pid, _ = strconv.Atoi(m[1])
+	pid := strings.ToLower(strings.TrimPrefix(c, "#"))
+	if m := rePidURL.FindStringSubmatch(c); m != nil {
+		pid = m[1]
 	}
-	if pid >= 0 {
+	if pidValido(pid) {
 		if _, ok := r.indiceCorrente().perPid[pid]; ok || esiste(filepath.Join(r.contenuti, "importazione", fileFoto(pid))) {
-			return strconv.Itoa(pid)
+			return pid
 		}
 	}
 	return "./?" + url.Values{"q": {c}}.Encode()

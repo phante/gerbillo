@@ -139,13 +139,13 @@ func (m modificaBlocco) descrizione() []string {
 
 type esitoBlocco struct {
 	file     []fileNuovo // solo quelli che cambiano
-	aPosto   []int
+	aPosto   []string
 	errori   []string // «pid: messaggio»
 	perCampo map[string]int
 }
 
 // calcola prepara la modifica per ogni pid, senza scrivere niente.
-func (r *redazione) calcolaBlocco(pids []int, m modificaBlocco) (esitoBlocco, error) {
+func (r *redazione) calcolaBlocco(pids []string, m modificaBlocco) (esitoBlocco, error) {
 	st, idx, err := r.strati()
 	if err != nil {
 		return esitoBlocco{}, err
@@ -155,7 +155,7 @@ func (r *redazione) calcolaBlocco(pids []int, m modificaBlocco) (esitoBlocco, er
 		f, err := r.prepara(st, idx, pid, m.applica)
 		switch {
 		case err != nil:
-			e.errori = append(e.errori, fmt.Sprintf("%d: %v", pid, err))
+			e.errori = append(e.errori, fmt.Sprintf("%s: %v", pid, err))
 		case len(f.cambiati) == 0:
 			e.aPosto = append(e.aPosto, pid)
 		default:
@@ -169,7 +169,7 @@ func (r *redazione) calcolaBlocco(pids []int, m modificaBlocco) (esitoBlocco, er
 }
 
 // applicaBlocco scrive la modifica sulle Foto di pids e ne fa un commit solo, con autore u.
-func (r *redazione) applicaBlocco(pids []int, m modificaBlocco, u *utente) (esitoBlocco, string, error) {
+func (r *redazione) applicaBlocco(pids []string, m modificaBlocco, u *utente) (esitoBlocco, string, error) {
 	r.salvataggio.Lock()
 	defer r.salvataggio.Unlock()
 	e, err := r.calcolaBlocco(pids, m)
@@ -203,23 +203,18 @@ func idOperazione() string {
 	return time.Now().In(roma).Format("20060102-150405") + "-" + hex.EncodeToString(b)
 }
 
-func leggiPids(s string) []int {
-	var p []int
+// leggiPids legge un elenco di pid separati da virgole o spazi; scarta quelli non validi e i doppi.
+func leggiPids(s string) []string {
+	var p []string
 	for _, x := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
-		if n, err := strconv.Atoi(x); err == nil && !slices.Contains(p, n) {
-			p = append(p, n)
+		if pidValido(x) && !slices.Contains(p, x) {
+			p = append(p, x)
 		}
 	}
 	return p
 }
 
-func scriviPids(p []int) string {
-	s := make([]string, len(p))
-	for i, x := range p {
-		s[i] = strconv.Itoa(x)
-	}
-	return strings.Join(s, ",")
-}
+func scriviPids(p []string) string { return strings.Join(p, ",") }
 
 type corpoBlocco struct {
 	Pid        string // l'elenco fissato, separato da virgole
@@ -241,7 +236,7 @@ type corpoAnteprimaBlocco struct {
 	N, Cambiano, APosto   int
 	PerCampo              [][2]string
 	Errori                []string
-	Fotine                []int
+	Fotine                []string
 	Soglia                bool // oltre sogliaConferma: si scrive il numero
 	Campi                 url.Values
 	Esito, ErroreConferma string
@@ -257,7 +252,7 @@ func (r *redazione) blocco(w http.ResponseWriter, req *http.Request) {
 	}
 	req.ParseForm()
 	azione := strings.Trim(strings.TrimPrefix(req.URL.Path, "/admin/blocco"), "/")
-	var pids []int
+	var pids []string
 	if req.PostForm.Get("tutte") == "1" {
 		q, _ := url.ParseQuery(req.PostForm.Get("filtro"))
 		for _, f := range leggiFiltro(q).applica(r.indiceCorrente()) {

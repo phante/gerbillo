@@ -358,12 +358,13 @@ document.addEventListener("click",function(e){
       icona.parentNode.classList.remove("is-loading");
     });
   }
-  // Pertinenza: prima il titolo, poi Entità e Autori, poi Tag, poi il resto; a parità il pid.
+  // Pertinenza: prima il titolo, poi Entità e Autori, poi Tag, poi il resto; a parità l'ordine
+  // dell'indice, che è quello di caricamento (#130).
   function trova(q){
     var visti={},r=[];
     var per={};ixFoto.search(q,{limit:100000}).forEach(function(x){per[x.field]=x.result});
     ["t","a","g","c"].forEach(function(k){
-      (per[k]||[]).slice().sort(function(a,b){return dati.foto[a].p-dati.foto[b].p}).forEach(function(i){if(!visti[i]){visti[i]=1;r.push(dati.foto[i])}});
+      (per[k]||[]).slice().sort(function(a,b){return a-b}).forEach(function(i){if(!visti[i]){visti[i]=1;r.push(dati.foto[i])}});
     });
     return r;
   }

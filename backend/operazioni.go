@@ -30,16 +30,16 @@ type operazione struct {
 	Autore        string
 	Tipo          string // «Modifica», «In blocco», «Annullamento»
 	Campi         string
-	Pid           []int
+	Pid           []string
 	Annulla       string // l'hash che questa operazione annulla
 	AnnullataDa   string // l'hash dell'annullamento, se c'è
 	Esito, Errore string
-	CambiateDopo  []int
+	CambiateDopo  []string
 	annullabile   bool
 }
 
 // Mostrate è quante Foto si elencano per un'operazione; le altre si contano.
-func (o operazione) Mostrate() []int   { return o.Pid[:min(len(o.Pid), 12)] }
+func (o operazione) Mostrate() []string { return o.Pid[:min(len(o.Pid), 12)] }
 func (o operazione) Altre() int        { return max(len(o.Pid)-12, 0) }
 func (o operazione) Annullabile() bool { return o.annullabile && o.AnnullataDa == "" }
 
@@ -60,7 +60,7 @@ func (r *redazione) git(a ...string) (string, error) {
 }
 
 var (
-	reFileFoto  = regexp.MustCompile(`^arricchimento/foto/(\d+)\.yaml$`)
+	reFileFoto  = regexp.MustCompile(`^arricchimento/foto/([0-9a-z]+)\.yaml$`)
 	reTrailer   = regexp.MustCompile(`(?m)^(Operazione|Annulla): (\S+)$`)
 	reCampiDopo = regexp.MustCompile(`: ([a-z., ]+)$`)
 )
@@ -98,11 +98,10 @@ func (r *redazione) operazioni() ([]operazione, error) {
 		}
 		for _, f := range strings.Fields(parti[5]) {
 			if m := reFileFoto.FindStringSubmatch(f); m != nil {
-				p, _ := strconv.Atoi(m[1])
-				o.Pid = append(o.Pid, p)
+				o.Pid = append(o.Pid, m[1])
 			}
 		}
-		slices.Sort(o.Pid)
+		slices.SortFunc(o.Pid, cmpPid)
 		o.annullabile = len(o.Pid) > 0
 		ops = append(ops, o)
 	}
@@ -113,7 +112,7 @@ func (r *redazione) operazioni() ([]operazione, error) {
 }
 
 // cambiateDopo sono le Foto di op cambiate da un commit successivo.
-func (r *redazione) cambiateDopo(op operazione) ([]int, error) {
+func (r *redazione) cambiateDopo(op operazione) ([]string, error) {
 	var file []string
 	for _, p := range op.Pid {
 		file = append(file, filepath.ToSlash(filepath.Join("arricchimento", fileFoto(p))))
@@ -122,16 +121,13 @@ func (r *redazione) cambiateDopo(op operazione) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	var pid []int
+	var pid []string
 	for _, f := range strings.Fields(out) {
-		if m := reFileFoto.FindStringSubmatch(f); m != nil {
-			p, _ := strconv.Atoi(m[1])
-			if !slices.Contains(pid, p) {
-				pid = append(pid, p)
-			}
+		if m := reFileFoto.FindStringSubmatch(f); m != nil && !slices.Contains(pid, m[1]) {
+			pid = append(pid, m[1])
 		}
 	}
-	slices.Sort(pid)
+	slices.SortFunc(pid, cmpPid)
 	return pid, nil
 }
 
@@ -139,7 +135,7 @@ var errCambiate = errors.New("alcune Foto sono cambiate dopo")
 
 // annulla fa il revert dell'operazione hash con autore u. Con errCambiate restituisce le
 // Foto cambiate nel frattempo, e non tocca niente.
-func (r *redazione) annulla(hash string, u *utente) ([]int, error) {
+func (r *redazione) annulla(hash string, u *utente) ([]string, error) {
 	r.salvataggio.Lock()
 	defer r.salvataggio.Unlock()
 	ops, err := r.operazioni()

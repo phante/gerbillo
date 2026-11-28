@@ -99,7 +99,7 @@ func TestCopiaDocumento(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(orig, "a.pdf"), []byte("%PDF-1.4"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f := fotoOriginale{pid: 2, formato: "pdf", filename: "a.pdf"}
+	f := fotoOriginale{pid: "2", formato: "pdf", filename: "a.pdf"}
 	for range 2 {
 		if err := copiaDocumento(nil, orig, dir, f); err != nil {
 			t.Fatal(err)
@@ -118,12 +118,12 @@ func TestVariantiSoloFotoPubbliche(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []int
+	var got []string
 	for _, f := range foto {
 		got = append(got, f.pid)
 	}
 	// 6: album 40 «pubblica»; 9: riservata: false. Fuori 7 (album «cancella»), 8 (riservata), 10 (altro).
-	if want := []int{1, 2, 3, 4, 5, 6, 9}; !slices.Equal(got, want) {
+	if want := []string{"1", "2", "3", "4", "5", "6", "9"}; !slices.Equal(got, want) {
 		t.Errorf("Foto con Varianti %v, attese %v", got, want)
 	}
 }
