@@ -91,7 +91,10 @@ func TestCreaDaAlbum(t *testing.T) {
 	if !strings.Contains(g, `value="Varie"`) || !strings.Contains(g, `name="foto.30" value="4"`) || !strings.Contains(g, `name="foto.30" value="5"`) {
 		t.Fatalf("anteprima:\n%s", g)
 	}
-	w := postEntita(r, "/admin/entita/da-album?a=30", url.Values{"nome.30": {"Diga Varie"}, "sezione.30": {"dighe"}, "foto.30": {"4", "5"}})
+	if !strings.Contains(g, `action="entita/da-album"`) || !strings.Contains(g, `<input type="hidden" name="a" value="30">`) {
+		t.Errorf("il modulo non porta l'album:\n%s", g)
+	}
+	w := postEntita(r, "/admin/entita/da-album", url.Values{"a": {"30"}, "nome.30": {"Diga Varie"}, "sezione.30": {"dighe"}, "foto.30": {"4", "5"}})
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "dighe/diga-varie" {
 		t.Fatalf("HTTP %d, Location %q: %s", w.Code, w.Header().Get("Location"), w.Body)
 	}
