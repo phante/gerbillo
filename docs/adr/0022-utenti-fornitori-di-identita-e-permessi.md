@@ -26,7 +26,7 @@ Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante.
   - `moderate`: approvare, rifiutare e organizzare;
   - `admin`: le azioni sull'intera Gallery.
   Le pagine controllano solo i Permessi.
-- **I Gruppi sono dati**: un id numerico, un nome libero, un elenco di Permessi. Stanno in `/var/lib/gerbillo/<istanza>/utenti/gruppi.yaml` (ADR 0020), si modificano a mano sul server.
+- **I Gruppi sono dati**: un id numerico, un nome libero, un elenco di Permessi. Stanno in `/var/lib/gerbillo/<istanza>/users/gruppi.yaml` (ADR 0020), si modificano a mano sul server.
 
   ```yaml
   - id: 1
@@ -42,7 +42,7 @@ Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante.
 
 ## Dati personali degli esterni
 
-- **L'anagrafica (id, mail, nome) sta in `/var/lib/gerbillo/<istanza>/utenti/`, fuori dal Repository dei contenuti.** Git non dimentica, e una cancellazione (GDPR, art. 17) deve togliere la mail per davvero.
+- **L'anagrafica (id, mail, nome) sta in `/var/lib/gerbillo/<istanza>/users/`, fuori dal Repository dei contenuti.** Git non dimentica, e una cancellazione (GDPR, art. 17) deve togliere la mail per davvero.
 - La mail serve solo al link di accesso e agli avvisi che l'utente ha attivato. L'informativa (#98) lo dice.
 - Il nome lo sceglie l'esterno al primo accesso e lo cambia dal Backend. Finisce in `contributore.nome` delle sue Foto.
 - **Cancellazione**: un link `mailto:` a info@progettodighe.it già compilato, come per il ritiro del consenso al GPS (ADR 0015). L'admin toglie la riga dell'anagrafica; le Foto restano con il nome, come per un account del forum cancellato (ADR 0016).
