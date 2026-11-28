@@ -122,8 +122,12 @@ jobs:
           mysql -h 127.0.0.1 -u root -e "CREATE USER 'gerbillo_ro'@'%' IDENTIFIED BY 'gerbillo';
             GRANT SELECT ON progettodighe_it_gallery.* TO 'gerbillo_ro'@'%';
             GRANT SELECT ON progettodighe_it_forum.* TO 'gerbillo_ro'@'%';"
-          # Immagini dal server finto degli e2e, come il Backend di e2e/avvia.sh (#131).
-          GERBILLO_ALBUMS_URL=http://127.0.0.1:8092/albums/ scripts/anteprima-gallery.sh 127.0.0.1:3306
+          # Immagini e impronte dal server finto degli e2e, come il Backend di e2e/avvia.sh
+          # (#131, #138): le Varianti rigenerate negli e2e leggono quei file.
+          node e2e/media-finto.mjs & finto=$!
+          GERBILLO_ALBUMS_URL=http://127.0.0.1:8092/albums/ GERBILLO_STORE_COPPERMINE=http://127.0.0.1:8092/albums/ \
+            GERBILLO_IMPRONTE= scripts/anteprima-gallery.sh 127.0.0.1:3306
+          kill $finto
       - name: playwright
         working-directory: e2e
         run: |

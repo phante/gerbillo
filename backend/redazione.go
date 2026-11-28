@@ -103,6 +103,8 @@ type redazione struct {
 	cache cacheVoci    // voci note per i chip (#53)
 	opz   opzioniBuild // le opzioni del build, per le immagini nella scheda (#55)
 
+	rigenera *rigeneratore // nil: niente «Rigenera le Varianti» (#138)
+
 	mu              sync.Mutex
 	inCorso, ancora bool
 	ultimo          *esitoBuild // nil finché non finisce il primo build
@@ -475,6 +477,7 @@ func gruppiCategorie(voc *vocabolario, scelte []string) []gruppoCategorie {
 // corpoFotoBackend è la scheda di una Foto: il modulo e l'esito dell'ultimo salvataggio.
 type corpoFotoBackend struct {
 	Pid             string
+	Rigenera        bool // «Rigenera le Varianti»: c'è, e la Foto è pubblica (#138)
 	Impronta        string // del file di arricchimento da cui parte il modulo (#86)
 	Pubblica, Build string
 	Errore, Salvato string
@@ -505,6 +508,10 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 	// Un pid che non è né cifre né ULID non diventa un nome di file: 404 (#130).
 	if p, ok := strings.CutSuffix(resto, "/file"); ok && pidValido(p) {
 		r.fileDellaFoto(w, req, p)
+		return
+	}
+	if p, ok := strings.CutSuffix(resto, "/varianti"); ok && pidValido(p) {
+		r.rigeneraVarianti(w, req, p)
 		return
 	}
 	pid := resto
@@ -594,6 +601,11 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 		c.Voci = append(c.Voci, vm)
 	}
 	c.Impronta = cmp.Or(c.Impronta, r.impronta(pid))
+	if r.rigenera != nil && (pub.Formato == formatoImmagine || pub.Formato == formatoPDF) {
+		if st, _, err := r.strati(); err == nil {
+			_, c.Rigenera, _ = st.foto(filepath.Join(r.contenuti, "importazione", fileFoto(pid)))
+		}
+	}
 	c.Build = r.statoBuild()
 	c.Testata = r.testataDi(pub)
 	if req.Method == http.MethodPost && daHtmx(req) {
@@ -734,7 +746,8 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 		return nil, err
 	}
 	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
-		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz}
+		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
+		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTI"))}
 	if err := r.caricaIndice(); err != nil {
 		log.Printf("indice della redazione: %v", err)
 	}

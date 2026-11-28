@@ -21,7 +21,8 @@ export GERBILLO_CONTENUTI="$lavoro/contenuti" GERBILLO_INDICE="$lavoro/indice.js
   GERBILLO_MYSQL_USER=gerbillo_ro GERBILLO_MYSQL_PASSWORD=gerbillo \
   GERBILLO_MYSQL_ADDR="$indirizzo" GERBILLO_MYSQL_SOCKET=/var/run/mysqld/mysqld.sock \
   GERBILLO_VOCABOLARIO=dati/vocabolario.yaml \
-  GERBILLO_IMPRONTE=testdata/impronte.tsv GERBILLO_STORE_COPPERMINE=https://progettodighe.it/gallery/albums/ \
+  GERBILLO_IMPRONTE="${GERBILLO_IMPRONTE-testdata/impronte.tsv}" \
+  GERBILLO_STORE_COPPERMINE="${GERBILLO_STORE_COPPERMINE:-https://progettodighe.it/gallery/albums/}" \
   GERBILLO_ARRICCHIMENTO=testdata/arricchimento
 # Nell'anteprima nginx serve la Gallery sotto /gerbillo/ e toglie il prefisso. Gli stessi valori
 # stanno nel Dockerfile, perché il Backend rifaccia lo stesso build dopo ogni modifica; gli e2e

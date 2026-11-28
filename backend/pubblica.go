@@ -117,21 +117,11 @@ func leggiContenuti(dir, indice string, l livelloArricchimento) (*contenuti, err
 		return nil, err
 	}
 	for _, p := range file {
-		f, err := st.importata(p)
+		f, pubblica, err := st.foto(p)
 		if err != nil {
 			return nil, err
 		}
-		switch st.decisioni[f.Coppermine.Aid] {
-		case cancellaAlbum:
-			continue
-		case pubblicaAlbum:
-			f.Riservata = false
-		}
-		if err := st.arricchisci(f); err != nil {
-			return nil, err
-		}
-		// Il Formato altro (zip, xls) resta fuori finché non si decide file per file (#21).
-		if f.Riservata || f.Formato == formatoAltro {
+		if !pubblica {
 			continue
 		}
 		c.completa(f)
@@ -177,6 +167,25 @@ func leggiStrati(dir, indice string, l livelloArricchimento, album *albumCopperm
 		return nil, nil, err
 	}
 	return st, idx, nil
+}
+
+// foto è la Foto pubblicata dal YAML p, e se va nella Gallery pubblica. È la sola regola che
+// decide cosa è pubblico (#119): la usano il build, varianti e la rigenerazione (#138).
+func (st *strati) foto(p string) (f *fotoPubblicata, pubblica bool, err error) {
+	if f, err = st.importata(p); err != nil {
+		return nil, false, err
+	}
+	switch st.decisioni[f.Coppermine.Aid] {
+	case cancellaAlbum:
+		return f, false, nil
+	case pubblicaAlbum:
+		f.Riservata = false
+	}
+	if err := st.arricchisci(f); err != nil {
+		return nil, false, err
+	}
+	// Il Formato altro (zip, xls) resta fuori finché non si decide file per file (#21).
+	return f, !f.Riservata && f.Formato != formatoAltro, nil
 }
 
 // importata è la Foto dell'Importazione con gli alias degli Autori e la Mappatura dell'album:
