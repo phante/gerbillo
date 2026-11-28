@@ -8,13 +8,13 @@
   {{if .Dopo}}<a class="pulsante pulsante-secondario" href="{{.Dopo}}" rel="next" aria-label="Foto successiva">→</a>{{end}}
 </nav>
 {{$c := .}}{{with .Testata}}<figure class="foto-scheda">
-  {{if .Immagine}}<a href="{{$c.Pubblica}}"><img src="{{.Immagine}}" alt="Foto {{$c.Pid}}"{{if .Larghezza}} width="{{.Larghezza}}" height="{{.Altezza}}"{{end}}></a>{{end}}
+  {{if .Immagine}}<a href="{{$c.Pubblica}}"><img src="{{.Immagine}}" alt="Foto {{$c.Pid}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}}></a>{{end}}
   <figcaption><a class="link blue" href="{{$c.Pubblica}}">Pagina pubblica della Foto</a></figcaption>
 </figure>
 <details class="riquadro tecniche">
   <summary class="b pointer">Informazioni tecniche</summary>
   <dl class="coppie mt2">
-    <dt>Formato</dt><dd>{{.Formato}}{{if .Larghezza}} · {{.Larghezza}} × {{.Altezza}} px{{end}}</dd>
+    <dt>Formato</dt><dd>{{.Formato}}{{if .Width}} · {{.Width}} × {{.Height}} px{{end}}</dd>
     {{if .Caricata}}<dt>Caricata</dt><dd>{{.Caricata}}</dd>{{end}}
     {{if .Contributore}}<dt>Contributore</dt><dd>{{.Contributore}}</dd>{{end}}
     <dt>Album Coppermine</dt><dd><a class="link blue" href="{{.LinkAlbum}}">{{if .Album}}{{.Album}}{{else}}album{{end}} ({{.Aid}})</a></dd>
@@ -116,6 +116,6 @@
   <tbody>{{range .}}<tr>
     <td>{{if .URL}}<a class="link blue" href="{{.URL}}">{{.Nome}}</a>{{else}}{{.Nome}}{{end}}</td>
     {{if .Errore}}<td colspan="2" class="nota">{{.Errore}}</td>{{else}}
-    <td>{{if .Larghezza}}{{.Larghezza}} × {{.Altezza}}{{else}}—{{end}}</td><td>{{.Peso}}</td>{{end}}
+    <td>{{if .Width}}{{.Width}} × {{.Height}}{{else}}—{{end}}</td><td>{{.Peso}}</td>{{end}}
   </tr>{{end}}</tbody>
 </table>{{end}}

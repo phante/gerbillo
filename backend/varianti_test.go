@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gen2brain/webp"
@@ -99,9 +100,9 @@ func TestCopiaDocumento(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(orig, "a.pdf"), []byte("%PDF-1.4"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f := fotoOriginale{pid: "2", formato: "pdf", filename: "a.pdf"}
+	f := fotoOriginale{pid: "2", formato: "pdf", original: []voceOriginale{{storeCoppermine, "a.pdf", impronta([]byte("%PDF-1.4"))}}}
 	for range 2 {
-		if err := copiaDocumento(nil, orig, dir, f); err != nil {
+		if err := copiaDocumento(nil, storeOriginali{storeCoppermine: orig}, dir, f, func(fotoOriginale, string) {}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -125,5 +126,32 @@ func TestVariantiSoloFotoPubbliche(t *testing.T) {
 	// 6: album 40 «pubblica»; 9: riservata: false. Fuori 7 (album «cancella»), 8 (riservata), 10 (altro).
 	if want := []string{"1", "2", "3", "4", "5", "6", "9"}; !slices.Equal(got, want) {
 		t.Errorf("Foto con Varianti %v, attese %v", got, want)
+	}
+}
+
+// #139: si legge dalla prima voce che risponde e ha l'impronta giusta. Una voce con l'impronta
+// sbagliata si scarta e si segnala, anche se la successiva va bene; uno store non configurato
+// è un errore di quella voce, non un crash.
+func TestLeggiOriginaleDalleVoci(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "userpics", "1"), 0o755)
+	os.WriteFile(filepath.Join(dir, "userpics", "1", "a.jpg"), []byte("giusto"), 0o644)
+	s := storeOriginali{storeCoppermine: dir, "copia": dir}
+	f := fotoOriginale{pid: "1", original: []voceOriginale{
+		{"s3", "2005/06/1.jpg", "x"},
+		{storeCoppermine, "userpics/1/a.jpg", impronta([]byte("sbagliato"))},
+		{"copia", "userpics/1/a.jpg", impronta([]byte("giusto"))},
+	}}
+	var segnalate []string
+	b, err := leggiOriginale(nil, s, f, func(_ fotoOriginale, m string) { segnalate = append(segnalate, m) })
+	if err != nil || string(b) != "giusto" {
+		t.Fatalf("%q, %v", b, err)
+	}
+	if len(segnalate) != 2 || !strings.Contains(segnalate[0], "non configurato") || !strings.Contains(segnalate[1], "impronta diversa") {
+		t.Errorf("segnalate %q", segnalate)
+	}
+	f.original = f.original[:2]
+	if _, err := leggiOriginale(nil, s, f, func(fotoOriginale, string) {}); err == nil || !strings.Contains(err.Error(), "nessuna voce valida") {
+		t.Errorf("senza voci valide: %v", err)
 	}
 }

@@ -33,7 +33,15 @@ func importa(args []string) error {
 	var a ambiente
 	contenuti := a.serve("GERBILLO_CONTENUTI")
 	my := leggiConfigMySQL(&a)
+	store, fileImpronte := storeDaAmbiente(), os.Getenv("GERBILLO_IMPRONTE")
+	if store[storeCoppermine] == "" && fileImpronte == "" {
+		a.mancanti = append(a.mancanti, "GERBILLO_STORE_COPPERMINE o GERBILLO_IMPRONTE")
+	}
 	if err := a.errore(); err != nil {
+		return err
+	}
+	improntaDi, err := nuovaImpronta(store, fileImpronte)
+	if err != nil {
 		return err
 	}
 	indice, pVoc := os.Getenv("GERBILLO_INDICE"), os.Getenv("GERBILLO_VOCABOLARIO")
@@ -65,7 +73,7 @@ func importa(args []string) error {
 	if err != nil {
 		return err
 	}
-	foto, rap := converti(righe)
+	foto, rap := converti(righe, improntaDi)
 	if rap.alias, err = leggiAlias(liv); err != nil {
 		return err
 	}
@@ -248,7 +256,9 @@ func (r *rapporto) markdown() []byte {
 	if len(r.senzaDecisione) > 0 {
 		p("| aid | Album | Visibilità | Proprietario | Foto |\n|---:|---|---|---|---:|\n%s\n\n", strings.Join(r.senzaDecisione, "\n"))
 	}
-	p("## Spariti\n\nYAML spariti rispetto all'Importazione precedente: %d.\n", len(r.spariti))
+	p("## Originali\n\nFoto senza la voce `original`, perché il file in `albums/` manca o non si legge: %d.\n\n", len(r.senzaOriginale))
+	elenco(r.senzaOriginale)
+	p("\n## Spariti\n\nYAML spariti rispetto all'Importazione precedente: %d.\n", len(r.spariti))
 	if len(r.spariti) > 0 {
 		p("\n%s\n", unisci(r.spariti))
 	}

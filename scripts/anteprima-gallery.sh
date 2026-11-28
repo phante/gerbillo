@@ -15,10 +15,13 @@ trap 'rm -rf "$lavoro"' EXIT
 
 (cd backend && CGO_ENABLED=0 go build -tags nodynamic,migrazione -o "$lavoro/gerbillo" .)
 # La configurazione è nell'ambiente (#131). Senza host:porta, il socket locale di MySQL.
+# Le impronte degli Originali vengono da testdata/impronte.tsv; solo quelle che mancano si
+# calcolano scaricando il file (#139, scripts/impronte-testdata.py).
 export GERBILLO_CONTENUTI="$lavoro/contenuti" GERBILLO_INDICE="$lavoro/indice.json" GERBILLO_DIST=dist \
   GERBILLO_MYSQL_USER=gerbillo_ro GERBILLO_MYSQL_PASSWORD=gerbillo \
   GERBILLO_MYSQL_ADDR="$indirizzo" GERBILLO_MYSQL_SOCKET=/var/run/mysqld/mysqld.sock \
   GERBILLO_VOCABOLARIO=dati/vocabolario.yaml \
+  GERBILLO_IMPRONTE=testdata/impronte.tsv GERBILLO_STORE_COPPERMINE=https://progettodighe.it/gallery/albums/ \
   GERBILLO_ARRICCHIMENTO=testdata/arricchimento
 # Nell'anteprima nginx serve la Gallery sotto /gerbillo/ e toglie il prefisso. Gli stessi valori
 # stanno nel Dockerfile, perché il Backend rifaccia lo stesso build dopo ogni modifica; gli e2e

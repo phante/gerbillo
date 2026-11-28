@@ -40,8 +40,8 @@ type operazione struct {
 
 // Mostrate è quante Foto si elencano per un'operazione; le altre si contano.
 func (o operazione) Mostrate() []string { return o.Pid[:min(len(o.Pid), 12)] }
-func (o operazione) Altre() int        { return max(len(o.Pid)-12, 0) }
-func (o operazione) Annullabile() bool { return o.annullabile && o.AnnullataDa == "" }
+func (o operazione) Altre() int         { return max(len(o.Pid)-12, 0) }
+func (o operazione) Annullabile() bool  { return o.annullabile && o.AnnullataDa == "" }
 
 // comandoGit è git nella cartella dir, con gerbillo come committer (#121).
 func comandoGit(dir string, a ...string) *exec.Cmd {

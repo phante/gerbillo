@@ -23,16 +23,16 @@ import (
 
 // fileMedia è un file della Foto, come si mostra nella scheda.
 type fileMedia struct {
-	Nome, URL          string
-	Larghezza, Altezza int
-	Peso               string
-	Errore             string
+	Nome, URL     string
+	Width, Height int
+	Peso          string
+	Errore        string
 }
 
 type infoMedia struct {
-	larghezza, altezza int
-	byte               int64
-	errore             string
+	width, height int
+	byte          int64
+	errore        string
 }
 
 var (
@@ -69,7 +69,7 @@ func leggiInfoMedia(u string) infoMedia {
 			}
 			if err == nil {
 				if c, _, e := image.DecodeConfig(io.LimitReader(r.Body, 262144)); e == nil {
-					i.larghezza, i.altezza = c.Width, c.Height
+					i.width, i.height = c.Width, c.Height
 				}
 			}
 		}
@@ -130,7 +130,7 @@ func (r *redazione) fileDellaFoto(w http.ResponseWriter, req *http.Request, pid 
 			continue
 		}
 		i := leggiInfoMedia(f.URL)
-		f.Larghezza, f.Altezza, f.Peso, f.Errore = i.larghezza, i.altezza, peso(i.byte), i.errore
+		f.Width, f.Height, f.Peso, f.Errore = i.width, i.height, peso(i.byte), i.errore
 		fs = append(fs, f)
 	}
 	mostraFrammento(w, "file-foto", fs)
@@ -140,7 +140,7 @@ func (r *redazione) fileDellaFoto(w http.ResponseWriter, req *http.Request, pid 
 type testata struct {
 	Formato                          formato
 	Immagine, Caricata, Contributore string
-	Larghezza, Altezza               int
+	Width, Height                    int
 	Aid                              int
 	Album, LinkAlbum                 string
 	Exif, User3                      string
@@ -148,7 +148,7 @@ type testata struct {
 
 func (r *redazione) testataDi(pub *fotoPubblicata) testata {
 	b := r.builderScheda()
-	t := testata{Immagine: r.opz.assoluto(b.schermo(pub)), Formato: pub.Formato, Larghezza: pub.Larghezza, Altezza: pub.Altezza,
+	t := testata{Immagine: r.opz.assoluto(b.schermo(pub)), Formato: pub.Formato, Width: pub.Width, Height: pub.Height,
 		Aid: pub.Coppermine.Aid, Exif: pub.Coppermine.DataExif, User3: pub.Coppermine.Data}
 	if t.Immagine == "" {
 		t.Immagine = r.opz.assoluto(b.mini(pub))

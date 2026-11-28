@@ -13,6 +13,7 @@ L'anteprima dev di Gerbillo su `dev.progettodighe.it/gerbillo/`, con i soli dati
 - La configurazione è nell'ambiente (ADR 0020, #131): le variabili sono in `.env.esempio`, quelle dell'anteprima nel `Dockerfile`. Sul Mac `.env` (fuori da git) lo carica mise.
 
 - MySQL 8.0 con `testdata/coppermine.sql.gz` caricato, database e tabelle con i nomi della produzione, utente `gerbillo_ro`.
+- `testdata/impronte.tsv` ha lo sha256 degli Originali di testdata, così l'Importazione dell'anteprima non li scarica tutti (#139). Si rigenera con `scripts/impronte-testdata.py` quando cambia il dump.
 - `testdata/arricchimento/` è il Livello di arricchimento dei dati di test, con la stessa struttura di quello vero (`mappature.yaml`, `foto/<pid>.yaml`, Entità senza pagina in `entita/<sezione>/<nome>.yaml`). È un dato di test, non una fonte: l'anteprima e gli e2e lo applicano con `importa -arricchimento` e `build -arricchimento` (#38, #39, #134).
 - Test (ADR 0017): `go test ./...` in `backend/`, con e senza `-tags migrazione`; quelli end-to-end con `scripts/anteprima-gallery.sh` (una volta, scrive `dist/` e `seme/`) e poi `npm ci && npx playwright test` in `e2e/`. Prima di un merge su `main` devono essere verdi.
 

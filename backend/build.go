@@ -235,7 +235,7 @@ type corpoFoto struct {
 	Description, Authors, Fonte, Datazione, Luogo string
 	Caricata                                      string
 	BBCode                                        string
-	Larghezza, Altezza                            int
+	Width, Height                                 int
 	Dighe, SulSito                                []voce
 	Licenza                                       voce
 	Link, LinkBreve                               string
@@ -296,7 +296,7 @@ func (b *builder) mini(f *fotoPubblicata) string {
 	case f.Formato != formatoImmagine:
 		return b.statico("documento.svg")
 	case b.media != "":
-		return b.media + f.Coppermine.Filepath + "thumb_" + f.Coppermine.Filename
+		return b.media + miniaturaCoppermine(percorsoCoppermine(f.Original))
 	}
 	return b.base + "f/" + f.Pid + "/mini.webp"
 }
@@ -306,21 +306,21 @@ func (b *builder) schermo(f *fotoPubblicata) string {
 	case f.Formato != formatoImmagine:
 		return ""
 	case b.media != "":
-		return b.media + f.Coppermine.Filepath + f.Coppermine.Filename
+		return b.media + percorsoCoppermine(f.Original)
 	}
 	return b.base + "f/" + f.Pid + "/schermo.webp"
 }
 
-// originale è l'URL dell'Originale: con -media il file di Coppermine. Dopo lo Switch
-// l'Originale sta su S3 e non è pubblico (ADR 0015): vuoto.
+// originale è l'URL dell'Originale: con GERBILLO_ALBUMS_URL il file di Coppermine, dalla voce
+// coppermine di original. Dopo lo Switch l'Originale non è pubblico (ADR 0015, 0021): vuoto.
 func (b *builder) originale(f *fotoPubblicata) string {
-	if b.media != "" {
-		return b.media + f.Coppermine.Filepath + f.Coppermine.Filename
+	if p := percorsoCoppermine(f.Original); b.media != "" && p != "" {
+		return b.media + p
 	}
 	return ""
 }
 
-// documento è l'URL di una Foto in PDF: con -media il file di Coppermine, altrimenti la
+// documento è l'URL di una Foto in PDF: con GERBILLO_ALBUMS_URL il file di Coppermine, altrimenti la
 // Variante documento, pubblica (#90).
 func (b *builder) documento(f *fotoPubblicata) string {
 	switch {
@@ -555,9 +555,9 @@ func (b *builder) paginaFoto(f *fotoPubblicata, casa voce) error {
 		c.Caricata = t.Format("02/01/2006")
 	}
 	// Dimensioni della Variante schermo, per riservare lo spazio prima del caricamento.
-	c.Larghezza, c.Altezza = f.Larghezza, f.Altezza
-	if l := max(f.Larghezza, f.Altezza); b.media == "" && l > 1600 {
-		c.Larghezza, c.Altezza = f.Larghezza*1600/l, f.Altezza*1600/l
+	c.Width, c.Height = f.Width, f.Height
+	if l := max(f.Width, f.Height); b.media == "" && l > 1600 {
+		c.Width, c.Height = f.Width*1600/l, f.Height*1600/l
 	}
 	for _, s := range f.Slug {
 		e := b.c.entita[s]
