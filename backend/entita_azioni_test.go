@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func slugDi(t *testing.T, r *redazione, pid string) []string {
@@ -93,6 +94,10 @@ func TestCreaDaAlbum(t *testing.T) {
 	w := postEntita(r, "/admin/entita/da-album?a=30", url.Values{"nome.30": {"Diga Varie"}, "sezione.30": {"dighe"}, "foto.30": {"4", "5"}})
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "dighe/diga-varie" {
 		t.Fatalf("HTTP %d, Location %q: %s", w.Code, w.Header().Get("Location"), w.Body)
+	}
+	// La creazione avvia un build: finisce prima che il test tolga le cartelle.
+	for i := 0; i < 500 && strings.Contains(r.statoBuild(), "in corso"); i++ {
+		time.Sleep(10 * time.Millisecond)
 	}
 	for _, pid := range []string{"4", "5"} {
 		pub, _, _, _ := r.fotoDaModificare(pid)
