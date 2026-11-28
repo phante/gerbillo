@@ -43,6 +43,7 @@ type rigaEntita struct {
 }
 
 type corpoEntita struct {
+	Superflui   []string // file entita/ che il sito rende superflui (#72)
 	Righe       []rigaEntita
 	SenzaPagina bool
 	Sezioni     []string // per «Crea»
@@ -57,6 +58,7 @@ type schedaEntita struct {
 	Proposte                          []propostaArea
 	Modificabile                      bool         // solo le Entità della Gallery
 	AltreGallery                      []rigaEntita // per «Unisci» (#71)
+	ProposteSito                      []rigaEntita // pagine del sito con un nome simile (#72)
 	Foto                              int
 	Errore, Salvato, Avviso, Pubblica string
 }
@@ -118,7 +120,15 @@ func (r *redazione) elencoEntita(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	n := fotoPerSlug(r.indiceCorrente())
-	c := corpoEntita{SenzaPagina: req.URL.Query().Get("senza-pagina") == "1", Sezioni: chiaviOrdinate(sezioniEntita)}
+	if req.Method == http.MethodPost {
+		if err := r.togliSuperfluo(req.PostFormValue("togli"), utenteDi(req)); err != nil {
+			mostraPagina(w, req, "entita-errore", "Non fatto", err.Error())
+			return
+		}
+		rimanda(w, "./")
+		return
+	}
+	c := corpoEntita{SenzaPagina: req.URL.Query().Get("senza-pagina") == "1", Sezioni: chiaviOrdinate(sezioniEntita), Superflui: r.superflui(u.idx)}
 	for _, e := range u.idx {
 		if c.SenzaPagina && !e.Draft {
 			continue
@@ -296,6 +306,7 @@ func (r *redazione) schedaEntita(w http.ResponseWriter, req *http.Request, slug 
 		r.salvaEntita(req, slug, f, &c)
 	}
 	if c.Modificabile {
+		c.ProposteSito = proposteSito(e, u.idx)
 		for _, x := range u.idx {
 			if x.Draft && x.Slug != slug {
 				c.AltreGallery = append(c.AltreGallery, rigaEntita{Slug: x.Slug, Nome: x.Title})
