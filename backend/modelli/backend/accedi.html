@@ -1,0 +1,32 @@
+{{/* Pagina per chi non è entrato (#141, #142): i modi d'ingresso di questa istanza. */}}
+{{define "accedi"}}{{template "testa" .}}
+{{with .Corpo}}
+<p class="nota mt0">Gerbillo è il Backend della Gallery di ProgettoDighe: qui si sistemano le Foto e si propongono le correzioni.</p>
+{{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>{{end}}
+<div class="accessi">
+{{if .Telegram}}<section class="riquadro">
+  <h2 class="f5 mt0">Anteprima di sviluppo</h2>
+  <p>Qui ci sono solo dati di test. A ogni avvio arriva su Telegram il messaggio «Entra nel Backend»: aprilo su questo dispositivo, poi scegli un utente di prova.</p>
+</section>{{end}}
+{{if .Forum}}<section class="riquadro">
+  <h2 class="f5 mt0">Con l'account del forum</h2>
+  <p>Entri con lo stesso utente del forum di ProgettoDighe.</p>
+  <a class="pulsante" href="{{.Forum}}">Entra con il forum</a>
+</section>{{end}}
+{{if .Mail}}<section class="riquadro">
+  <h2 class="f5 mt0">Con la mail</h2>
+  <p>Senza account del forum: ti mandiamo un link per entrare, che vale 15 minuti.</p>
+  <form class="modulo" method="post" action="entra">
+    <div class="campo"><label for="email">La tua mail</label>
+      <input type="email" id="email" name="email" required autocomplete="email" inputmode="email"></div>
+    <button class="pulsante">Mandami il link</button>
+  </form>
+  <p class="nota">{{.Privacy}}</p>
+</section>{{end}}
+</div>
+<p class="mt3"><a class="link blue" href="../">← Torna alla Gallery</a></p>
+{{end}}
+{{template "piede" .}}{{end}}
+
+{{/* Una pagina breve nel layout del Backend: link via mail, profilo, esiti. */}}
+{{define "breve"}}{{template "testa" .}}<div class="riquadro">{{.Corpo}}</div>{{template "piede" .}}{{end}}

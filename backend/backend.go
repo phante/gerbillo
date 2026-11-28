@@ -61,7 +61,17 @@ func striscia() string {
 
 // mostraPagina scrive la pagina intera del modello nome.
 func mostraPagina(w http.ResponseWriter, r *http.Request, nome, titolo string, corpo any) {
-	esegui(w, nome, paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo})
+	mostraPaginaCon(w, r, http.StatusOK, nome, titolo, corpo)
+}
+
+// mostraPaginaCon è mostraPagina con un codice HTTP, per esempio 401 per chi deve entrare.
+func mostraPaginaCon(w http.ResponseWriter, r *http.Request, codice int, nome, titolo string, corpo any) {
+	eseguiCon(w, codice, nome, paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo})
+}
+
+// pagina è una pagina breve nel layout del Backend: corpo è HTML già sicuro.
+func pagina(w http.ResponseWriter, r *http.Request, codice int, titolo, corpo string) {
+	mostraPaginaCon(w, r, codice, "breve", titolo, template.HTML(corpo))
 }
 
 // mostraFrammento scrive solo un pezzo di pagina, per le risposte a htmx.
@@ -69,7 +79,9 @@ func mostraFrammento(w http.ResponseWriter, nome string, dati any) {
 	esegui(w, nome, dati)
 }
 
-func esegui(w http.ResponseWriter, nome string, dati any) {
+func esegui(w http.ResponseWriter, nome string, dati any) { eseguiCon(w, http.StatusOK, nome, dati) }
+
+func eseguiCon(w http.ResponseWriter, codice int, nome string, dati any) {
 	var b bytes.Buffer
 	if err := modelliBackend.ExecuteTemplate(&b, nome, dati); err != nil {
 		log.Printf("modello %s: %v", nome, err)
@@ -77,6 +89,7 @@ func esegui(w http.ResponseWriter, nome string, dati any) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(codice)
 	w.Write(b.Bytes())
 }
 

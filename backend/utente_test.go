@@ -194,7 +194,7 @@ func TestNonModeratore(t *testing.T) {
 	u := &utente{ID: "forum:7", Nome: "<b>x", Gruppi: []string{"Gallery unlimited"}, Permessi: []string{permessoUpload, permessoUploadUnmoderated}}
 	soloModeratore(&utenteFinto{u: u}, func(http.ResponseWriter, *http.Request) {})(w, httptest.NewRequest("GET", "/admin/foto/8", nil))
 	if w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), "<b>x") ||
-		!strings.Contains(w.Body.String(), "Gallery unlimited") || !strings.Contains(w.Body.String(), `href="../esci"`) {
+		!strings.Contains(w.Body.String(), "Gallery unlimited") || !strings.Contains(w.Body.String(), `href="esci"`) {
 		t.Errorf("HTTP %d: %s", w.Code, w.Body)
 	}
 }

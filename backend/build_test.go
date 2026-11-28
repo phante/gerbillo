@@ -222,7 +222,7 @@ func TestBuild(t *testing.T) {
 		`src="/g/f/1/schermo.webp"`,
 		"[url=https://progettodighe.it/gallery/f/1/][img]https://progettodighe.it/gallery/f/1/mini.webp[/img][/url]",
 		`href="/g/f/2/"`, // successiva nello stesso elenco (Vajont)
-		"anni &#39;50", "27/12/2006", `href="/g/contributori/25/"`,
+		"anni &#39;50", "27/12/2006", `href="/g/contributori/forum:25/"`,
 		`href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0`, // scelta per la Foto
 		`data-copy-url="https://progettodighe.it/gallery/f/1/"`,
 	} {
@@ -255,7 +255,7 @@ func TestBuild(t *testing.T) {
 			t.Errorf("f/2 senza %q", atteso)
 		}
 	}
-	for _, p := range []string{"index.html", "dighe/vajont/index.html", "altre/index.html", "altre/2/index.html", "altre/1/index.html", "contributori/74/index.html", "statico/stile.css"} {
+	for _, p := range []string{"index.html", "dighe/vajont/index.html", "altre/index.html", "altre/2/index.html", "altre/1/index.html", "contributori/forum:74/index.html", "statico/stile.css"} {
 		leggi(p)
 	}
 	var cerca indiceRicerca
