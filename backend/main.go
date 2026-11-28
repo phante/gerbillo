@@ -1,6 +1,6 @@
 // Command gerbillo è il Backend di Gerbillo (ADR 0007).
 // Sottocomandi: serve, l'anteprima dev (ADR 0011) con un admin protetto da una
-// password usa e getta inviata via Telegram e la modifica diretta delle Foto (#43);
+// link di accesso inviato via Telegram (#141) e la modifica diretta delle Foto (#43);
 // importa, l'Importazione da Coppermine (#9), con il rapporto sulla Mappatura degli
 // album (#10, #38); indice-entita, l'Indice delle Entità provvisorio.
 // varianti, le Varianti WebP (#11); build, la Gallery pubblica (#12).
@@ -43,12 +43,17 @@ func main() {
 		os.Exit(2)
 	}
 	// Con GERBILLO_BRIDGE l'utente corrente è quello del forum (#66). Nell'anteprima, che non ha
-	// il forum, è chi si sceglie dopo la password usa e getta.
+	// il forum, è chi si sceglie dopo il link di accesso mandato su Telegram (#141).
 	var uc utenteCorrente
 	if u := os.Getenv("GERBILLO_BRIDGE"); u != "" {
 		uc = nuovoBridge(u, os.Getenv("GERBILLO_FORUM_LOGIN"))
 	} else {
-		uc = nuovaPasswordAnteprima(os.Getenv("GERBILLO_PASSWORD"))
+		base := os.Getenv("GERBILLO_URL")
+		if base == "" {
+			fmt.Fprintln(os.Stderr, "GERBILLO_URL mancante: l'URL pubblico del Backend senza admin/, per il link di accesso")
+			os.Exit(2)
+		}
+		uc = nuovoLinkAnteprima(base)
 	}
 	// Nell'anteprima la Gallery pubblica generata in CI sta in /dist (ADR 0011, 0012); quella
 	// rigenerata dopo una modifica (#43) sta in /tmp/dist, con i soli file cambiati, e vince.
