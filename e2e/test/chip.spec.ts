@@ -9,9 +9,9 @@ test('chip per slug, Tag, Autori e Categorie', async ({ page }) => {
   await page.goto('admin/foto/10');
 
   // slug: dall'Indice delle Entità, per titolo. È il campo per collegare la Foto a una centrale.
-  await expect(page.getByRole('combobox', { name: 'Dighe, centrali e altre pagine del sito' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Cosa ritrae?' })).toBeVisible();
   await scrivi(page, 'slug').fill('barc');
-  await page.locator('.ts-dropdown .option', { hasText: 'dighe/barcis-o-del-cellina' }).first().click();
+  await page.locator('.ts-dropdown .option', { hasText: 'Barcis o del Cellina · diga' }).first().click();
   await expect(chips(page, 'slug').filter({ hasText: 'Barcis o del Cellina' })).toHaveCount(1);
 
   // Tag: «ciao come stai» è un Tag solo, nuovo; la virgola ne chiude due.
@@ -50,4 +50,22 @@ test('chip per slug, Tag, Autori e Categorie', async ({ page }) => {
   // Dopo il salvataggio i chip restano, con i valori salvati.
   await expect(chips(page, 'tags').filter({ hasText: 'ciao come stai' })).toHaveCount(1);
   await expect(chips(page, 'categories').filter({ hasText: 'pelton' })).toHaveCount(1);
+});
+
+// #63: «Cosa ritrae?» sceglie un'Entità per nome, senza vedere lo Slug; «Non è nell'elenco» ne
+// crea una e la mette fra i chip senza lasciare la scheda.
+test('Cosa ritrae?', async ({ page }) => {
+  await page.goto('admin/foto/11');
+  await scrivi(page, 'slug').fill('Pontesei');
+  const opzione = page.locator('.ts-dropdown .option', { hasText: 'Pontesei' }).first();
+  await expect(opzione).not.toContainText('dighe/');
+  await opzione.click();
+  await expect(chips(page, 'slug').filter({ hasText: 'Pontesei' })).toHaveCount(1);
+
+  await page.getByText('Non è nell\'elenco').click();
+  await page.locator('#nuova-nome').fill('Traversa di prova e2e');
+  await page.getByRole('button', { name: 'Crea e collega' }).click();
+  await expect(chips(page, 'slug').filter({ hasText: 'Traversa di prova e2e' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Salva' }).click();
+  await expect(page.getByRole('status')).toContainText('Salvato: slug');
 });

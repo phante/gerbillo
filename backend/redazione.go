@@ -43,7 +43,7 @@ var campiEditoriali = []campoEditoriale{
 	{"title", "Titolo", false, 0, func(f *fotoPubblicata) string { return f.Title }},
 	{"description", "Descrizione", false, 5, func(f *fotoPubblicata) string { return f.Description }},
 	{"alt", "Testo alternativo", false, 2, func(f *fotoPubblicata) string { return f.Alt }},
-	{"slug", "Dighe, centrali e altre pagine del sito", true, 3, func(f *fotoPubblicata) string { return strings.Join(f.Slug, "\n") }},
+	{"slug", "Cosa ritrae?", true, 3, func(f *fotoPubblicata) string { return strings.Join(f.Slug, "\n") }},
 	{"categories", "Categorie", true, 3, func(f *fotoPubblicata) string { return strings.Join(f.Categories, "\n") }},
 	{"tags", "Tag", true, 3, func(f *fotoPubblicata) string { return strings.Join(f.Tags, "\n") }},
 	{"datazione", "Datazione", false, 0, func(f *fotoPubblicata) string { return f.Datazione }},
@@ -431,6 +431,8 @@ type voceModulo struct {
 	Chip                                 string             // slug, tags, authors: campo a chip (#53)
 	Opzioni                              []opzioneChip      // i valori già scelti del campo a chip
 	Ereditato                            *puntoEreditato    // solo per il Punto geografico (#54)
+	Vicine                               []propostaEntita   // solo per «Cosa ritrae?»: entro 5 km (#63)
+	PuntoFoto                            string             // idem: il Punto, per «Non è nell'elenco»
 }
 
 // puntoEreditato è il Punto geografico della prima Entità, che la Foto eredita se non ha il suo.
@@ -462,11 +464,8 @@ func gruppiCategorie(voc *vocabolario, scelte []string) []gruppoCategorie {
 		*o = append(*o, opzione{valore, testo, slices.Contains(scelte, valore)})
 	}
 	for _, c := range voc.Categories {
-		primo, resto, _ := strings.Cut(c, "/")
-		if resto == "" {
-			resto = primo
-		}
-		aggiungi(primo, c, strings.ReplaceAll(resto, "/", " › "))
+		primo, _, _ := strings.Cut(c, "/")
+		aggiungi(primo, c, voc.etichetta(c)) // per etichetta: «turbina Pelton» (#63)
 	}
 	for _, c := range scelte {
 		if c != "" && !slices.Contains(voc.Categories, c) {
@@ -481,8 +480,8 @@ type corpoFotoBackend struct {
 	Pid             string
 	Coda            *codaFoto // «Da sistemare» una alla volta (#128)
 	Azione          string    // dove manda il modulo: nella coda porta con sé filtro e visti
-	Rigenera        bool // «Rigenera le Varianti»: c'è, e la Foto è pubblica (#138)
-	Impronta        string // del file di arricchimento da cui parte il modulo (#86)
+	Rigenera        bool      // «Rigenera le Varianti»: c'è, e la Foto è pubblica (#138)
+	Impronta        string    // del file di arricchimento da cui parte il modulo (#86)
 	Pubblica, Build string
 	Errore, Salvato string
 	Voci            []voceModulo
@@ -595,6 +594,10 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 			Righe: k.righe, Diverso: k.valore(pub) != k.valore(imp)}
 		if k.lista && k.chiave != "categories" {
 			vm.Chip, vm.Opzioni = k.chiave, r.opzioniChip(k.chiave, strings.Split(v, "\n"))
+		}
+		if p := pub.Geolocation.Coords; k.chiave == "slug" && p != nil {
+			vm.Vicine = r.vociNote().vicine(p.Latitudine, p.Longitudine, strings.Split(v, "\n"))
+			vm.PuntoFoto = testoPunto(p.Latitudine, p.Longitudine)
 		}
 		if k.chiave == "categories" && r.voc != nil {
 			vm.Gruppi = gruppiCategorie(r.voc, strings.Split(v, "\n"))

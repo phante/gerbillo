@@ -46,7 +46,7 @@ test('l\'elenco si aggiorna da solo a fine build', async ({ page }) => {
   await scheda.goto(`admin/foto/${pid}`);
   await scheda.locator('.ts-wrapper .chip', { hasText: 'da-collegare' }).locator('.remove').click();
   await scheda.locator('#slug-ts-control').fill('vajont');
-  await scheda.locator('.ts-dropdown .option', { hasText: 'dighe/vajont' }).first().click();
+  await scheda.locator('.ts-dropdown .option', { hasText: 'Vajont · diga' }).first().click();
   await scheda.getByRole('button', { name: 'Salva' }).click();
   await expect(scheda.getByRole('status')).toContainText('Salvato');
   await scheda.close();

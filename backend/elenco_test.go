@@ -154,7 +154,7 @@ func TestAltriFiltri(t *testing.T) {
 		"f=documento":               {"2"},
 		"f=immagine&a=14":           {"1"},
 		"q=diga":                    {"1"},
-		"u=forum:74":                      {"4"},
+		"u=forum:74":                {"4"},
 		"au=Ente":                   {"1"},
 		"au=Ente&s=senza-datazione": nil,
 		"t=da-collegare&a=30":       {"4", "5"},

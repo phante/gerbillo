@@ -87,12 +87,18 @@ func (r *redazione) vociNote() *vociNote {
 
 func (v *vociNote) tagNoto(t string) bool { return v.tagSito[t] || v.tag[t] > 0 || tagInterni[t] }
 
-// testoSlug è come lo slug compare nel chip e nei suggerimenti: «Barcis · dighe/barcis».
+// testoSlug è come un'Entità compare nel chip e nei suggerimenti, senza lo Slug (#63): «Barcis ·
+// diga · Pordenone». Uno Slug che non è fra le Entità si vede com'è, perché va sistemato.
 func (v *vociNote) testoSlug(s string) string {
-	if e := v.perSlug[s]; e != nil {
-		return e.Title + " · " + s
+	e := v.perSlug[s]
+	if e == nil {
+		return s
 	}
-	return s
+	t := e.Title + " · " + tipoDi(s)
+	if l := luogoDi(e); l != "" {
+		t += " · " + l
+	}
+	return t
 }
 
 const maxSuggerimenti = 30
