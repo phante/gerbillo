@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime/debug"
 	"slices"
@@ -211,6 +212,7 @@ type corpoElencoBackend struct {
 	Togli         []voceFiltro // con l'elenco vuoto: i filtri attivi, da togliere uno a uno
 	UnaAllaVolta  string       // con un «Da sistemare» attivo: la prima Foto della coda (#128)
 	FineCoda      bool         // si torna dalla coda finita
+	DaAlbum       string       // con il filtro per album: «Crea dall'album» (#71)
 }
 
 func (r *redazione) avvisoBuild() string {
@@ -234,6 +236,9 @@ func (r *redazione) elencoFoto(w http.ResponseWriter, req *http.Request) {
 		Filtro: f.valoriURL().Encode()}
 	if len(f.sistemare) > 0 {
 		c.UnaAllaVolta = r.primaDellaCoda(f)
+	}
+	if a := req.URL.Query().Get("a"); a != "" {
+		c.DaAlbum = "entita/da-album?" + url.Values{"a": {a}}.Encode()
 	}
 	if req.URL.Query().Get("coda") == "finita" {
 		c.FineCoda = true

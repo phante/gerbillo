@@ -48,6 +48,20 @@
   <div class="flex gap2"><button class="pulsante">Salva</button>
     <button class="pulsante pulsante-secondario" name="azione" value="ricalcola">Ricalcola dal punto</button></div>
 </form>
+<details class="riquadro mt3">
+  <summary class="b pointer">Rinomina o unisci</summary>
+  <form class="modulo mt2" method="post">
+    <div class="campo"><label for="nuovo-slug">Nuovo Slug</label><input id="nuovo-slug" name="slug" value="{{.Slug}}" autocomplete="off" required></div>
+    <p class="nota">Le Foto passano al nuovo Slug con un commit solo, e quello di adesso diventa un Alias: il vecchio URL rimanda al nuovo.</p>
+    <button class="pulsante pulsante-secondario" name="azione" value="rinomina">Rinomina</button>
+  </form>
+  {{with .AltreGallery}}<form class="modulo mt3" method="post">
+    <div class="campo"><label for="con">Unisci a questa l'Entità</label>
+      <select id="con" name="con">{{range .}}<option value="{{.Slug}}">{{.Nome}} · {{.Slug}}</option>{{end}}</select></div>
+    <p class="nota">L'Entità scelta sparisce: le sue Foto passano a questa, e il suo Slug diventa un Alias.</p>
+    <button class="pulsante pulsante-secondario" name="azione" value="unisci">Unisci</button>
+  </form>{{end}}
+</details>
 {{else}}<dl class="coppie">
   <dt>Aree</dt><dd>{{.Provincia}} {{.Regione}} {{.Stato}}</dd>
   <dt>Punto</dt><dd>{{if .Punto}}{{.Punto}}{{else}}—{{end}}</dd>
@@ -58,3 +72,29 @@
 
 {{define "proposta"}}{{$c := .Campo}}{{range .Proposte}}{{if eq .Campo $c}}<p class="nota mt0">Nominatim propone «{{.Valore}}».
   <button type="button" class="link blue bn bg-transparent pointer pa0 underline" onclick="this.closest('.campo').querySelector('input').value = {{.Valore}}">Usa</button></p>{{end}}{{end}}{{end}}
+
+{{define "entita-errore"}}{{template "testa" .}}<p class="esito errore" role="alert">{{.Corpo}}</p>
+<p><a class="link blue" href="javascript:history.back()">← Indietro</a></p>{{template "piede" .}}{{end}}
+
+{{/* «Crea dall'album» (#71): un'Entità per album, con il titolo come nome proposto, la sezione
+     dalla categoria di Coppermine e stato e regione dal percorso quando si riconoscono. Tutto si
+     corregge qui; le Foto si scelgono una per una. */}}
+{{define "da-album"}}{{template "testa" .}}
+{{with .Corpo}}{{$s := .Sezioni}}
+<form class="modulo" method="post" action="entita/da-album">
+{{range .Album}}<input type="hidden" name="a" value="{{.Aid}}">
+<fieldset class="riquadro">
+  <legend class="b">Album {{.Aid}}: {{.Titolo}}</legend>
+  <div class="campo"><label for="nome.{{.Aid}}">Nome</label><input id="nome.{{.Aid}}" name="nome.{{.Aid}}" value="{{.Nome}}" required></div>
+  <div class="campo"><label for="sezione.{{.Aid}}">Tipo</label><select id="sezione.{{.Aid}}" name="sezione.{{.Aid}}">{{$q := .Sezione}}
+    {{range $s}}<option value="{{.}}"{{if eq . $q}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+  <div class="campo"><label for="stato.{{.Aid}}">Stato</label><input id="stato.{{.Aid}}" name="stato.{{.Aid}}" value="{{.Stato}}"></div>
+  <div class="campo"><label for="regione.{{.Aid}}">Regione</label><input id="regione.{{.Aid}}" name="regione.{{.Aid}}" value="{{.Regione}}"></div>
+  <p class="nota">{{len .Foto}} Foto: togli la spunta a quelle che non ritraggono questa Entità.</p>
+  <ul class="griglia">{{$a := .Aid}}{{range .Foto}}<li><label><img src="{{.Mini}}" alt="" loading="lazy">
+    <input type="checkbox" name="foto.{{$a}}" value="{{.Pid}}" checked aria-label="Foto {{.Pid}}"> <span class="pid">{{.Pid}}</span></label></li>{{end}}</ul>
+</fieldset>{{else}}<p>Nessun album.</p>{{end}}
+{{if .Album}}<button class="pulsante">Crea</button>{{end}}
+</form>
+{{end}}
+{{template "piede" .}}{{end}}
