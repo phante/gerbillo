@@ -32,10 +32,11 @@
       {{if .Attivi}}<a class="link black-80 underline" href="foto/{{if .Sistemare}}?{{range $i, $s := .Sistemare}}{{if $i}}&amp;{{end}}s={{$s}}{{end}}{{end}}">Togli i filtri</a>{{end}}</div>
   </form>
 </details>
+{{if .FineCoda}}<p class="esito ok" role="status">Coda finita: le Foto di questo filtro sono passate tutte.</p>{{end}}
 {{template "freschezza" .}}
 <div x-data="selezione('{{.Filtro}}', {{.Totale}})" :class="modo && 'con-barra'">
 <div class="flex items-center gap2 mt2 mb2">
-  <p class="ma0 flex-auto"><b>{{.Totale}}</b> Foto</p>
+  <p class="ma0 flex-auto"><b>{{.Totale}}</b> Foto{{if .UnaAllaVolta}} · <a class="link blue" href="{{.UnaAllaVolta}}">Una alla volta</a>{{end}}</p>
   {{if gt .Pagine 1}}<nav class="pagine-su" aria-label="Pagina">
     {{if .Indietro}}<a class="pulsante pulsante-secondario" href="{{.Indietro}}" rel="prev" aria-label="Pagina precedente">‹</a>{{else}}<span class="pulsante pulsante-secondario vuoto" aria-hidden="true">‹</span>{{end}}
     <span class="dove">{{.Pagina}} di {{.Pagine}}</span>

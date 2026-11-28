@@ -477,6 +477,8 @@ func gruppiCategorie(voc *vocabolario, scelte []string) []gruppoCategorie {
 // corpoFotoBackend è la scheda di una Foto: il modulo e l'esito dell'ultimo salvataggio.
 type corpoFotoBackend struct {
 	Pid             string
+	Coda            *codaFoto // «Da sistemare» una alla volta (#128)
+	Azione          string    // dove manda il modulo: nella coda porta con sé filtro e visti
 	Rigenera        bool // «Rigenera le Varianti»: c'è, e la Foto è pubblica (#138)
 	Impronta        string // del file di arricchimento da cui parte il modulo (#86)
 	Pubblica, Build string
@@ -520,6 +522,12 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	c := corpoFotoBackend{Pid: pid, Pubblica: "../f/" + pid + "/"}
+	q := req.URL.Query()
+	fCoda, visti := leggiFiltro(q), leggiPids(q.Get("visti"))
+	if q.Get("coda") == "1" {
+		c.Coda = r.codaDi(pid, fCoda, visti)
+		c.Azione = "foto/" + pid + "?" + valoriCoda(fCoda, visti).Encode()
+	}
 	{
 		f := leggiFiltro(req.URL.Query())
 		prima, dopo, pos, tot := r.vicine(pid, f)
@@ -557,6 +565,15 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 			r.richiediBuild()
 			c.Salvato = "Salvato: " + strings.Join(cambiati, ", ") + ". La pagina della Foto cambia dopo il build."
 			modulo = map[string]string{}
+		}
+		// Nella coda, dopo Salva si passa alla successiva (#128).
+		if c.Coda != nil && err == nil {
+			if dopo := r.dopoInCoda(pid, fCoda, visti); daHtmx(req) {
+				w.Header().Set("HX-Redirect", dopo)
+			} else {
+				rimanda(w, "../"+dopo) // relativo a /admin/foto/<pid>
+				return
+			}
 		}
 	}
 	pub, imp, idx, err := r.fotoDaModificare(pid)

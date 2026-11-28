@@ -61,3 +61,27 @@ test('il «Da sistemare» attivo resta visibile', async ({ page }) => {
   await page.goto('admin/foto/?s=datazione-da-sistemare');
   await expect(page.locator('.scelte .scelta.attiva')).toBeInViewport();
 });
+
+// #128: «Da sistemare» una Foto alla volta. Si entra dalla griglia filtrata, Salta e Salva
+// portano alla successiva dello stesso filtro, e «← Elenco» torna con gli stessi filtri.
+test('«Da sistemare» una alla volta', async ({ page }) => {
+  await page.goto('admin/foto/?s=senza-datazione');
+  const n = Number(await page.locator('main p b').first().innerText());
+  const pids = await page.locator('.griglia li .pid').allInnerTexts();
+  expect(pids.length).toBeGreaterThan(3);
+  await page.getByRole('link', { name: 'Una alla volta' }).click();
+  await expect(page).toHaveURL(new RegExp(`foto/${pids[0]}\\?coda=1`));
+  await expect(page.getByText(`1 di ${n}`)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Salta' }).click();
+  await expect(page).toHaveURL(new RegExp(`foto/${pids[1]}\\?`));
+  await expect(page.getByText(`2 di ${n}`)).toBeVisible();
+
+  // Salva senza cambiare nulla: non scrive, e passa comunque alla successiva.
+  await page.getByRole('button', { name: 'Salva' }).click();
+  await expect(page).toHaveURL(new RegExp(`foto/${pids[2]}\\?`));
+  await expect(page.getByText(`3 di ${n}`)).toBeVisible();
+
+  await page.getByRole('link', { name: '← Elenco' }).click();
+  await expect(page).toHaveURL(/foto\/\?s=senza-datazione$/);
+});
