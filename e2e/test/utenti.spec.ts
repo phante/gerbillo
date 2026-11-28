@@ -1,7 +1,27 @@
 import { test, expect, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { statoAccesso } from '../accesso';
 
-// #66: nell'anteprima, dopo la password, si sceglie con chi entrare.
-test.use({ storageState: { cookies: [], origins: [] } });
+// #66: nell'anteprima, dopo il link di accesso (#141), si sceglie con chi entrare.
+const soloAccesso = JSON.parse(readFileSync(statoAccesso, 'utf8'));
+soloAccesso.cookies = soloAccesso.cookies.filter((c: { name: string }) => c.name === 'gerbillo_accesso');
+test.use({ storageState: soloAccesso });
+
+test.describe('Link di accesso', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('senza link non si entra', async ({ page }) => {
+    const r = await page.goto('admin/');
+    expect(r!.status()).toBe(401);
+    await expect(page.getByText('Telegram')).toBeVisible();
+  });
+
+  test('il link apre la scelta e l\'URL non contiene il token', async ({ page }) => {
+    await page.goto(process.env.E2E_LINK!);
+    await expect(page.getByRole('heading', { name: 'Con chi entri?' })).toBeVisible();
+    expect(page.url()).not.toContain('t=');
+  });
+});
 
 async function entra(page: Page, chi: string) {
   await page.goto('admin/');

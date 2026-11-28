@@ -7,7 +7,7 @@ Come si sviluppa Gerbillo senza computer: sessioni cloud di Claude Code, avviate
 - **Il server di produzione non si tocca da remoto.** Nessuna sessione apre SSH, lancia comandi sull'host o propone leve per farlo. Se serve un intervento sul server, lo si annota e lo si fa al rientro.
 - **`testdata/` è pubblico per scelta.** Le dighe vengono dal Sito principale, che è pubblico. Coppermine è anonimizzato (username e Autore pseudonimizzati, EXIF ridotto alla data di scatto; Coppermine non salva il GPS), e non contiene gli album riservati né le loro Foto. Si usa liberamente in test, commit e anteprima.
 - **Claude fa merge su `main`** quando glielo chiedi. Una sessione alla volta. Ogni push su qualunque branch pubblica l'anteprima, e vince l'ultimo push.
-- **Modifica delle Foto attiva sull'anteprima.** Il caricamento di file non c'è ancora. Lo protegge la password usa e getta, che arriva su Telegram.
+- **Modifica delle Foto attiva sull'anteprima.** Il caricamento di file non c'è ancora. Lo protegge il link di accesso, che arriva su Telegram.
 
 ## Come lavorare con Elvis
 
@@ -28,11 +28,11 @@ Come si sviluppa Gerbillo senza computer: sessioni cloud di Claude Code, avviate
 
 ## Anteprima
 
-- Ogni push avvia GitHub Actions (`.github/workflows/anteprima.yml`), che pubblica `ghcr.io/phante/gerbillo:dev`. Su Telegram arriva un messaggio solo se la build fallisce; se riesce, l'avviso è il messaggio con la password nuova, mandato dal container quando riparte con l'immagine aggiornata (riporta branch e commit).
+- Ogni push avvia GitHub Actions (`.github/workflows/anteprima.yml`), che pubblica `ghcr.io/phante/gerbillo:dev`. Su Telegram arriva un messaggio solo se la build fallisce; se riesce, l'avviso è il messaggio con il link di accesso nuovo, mandato dal container quando riparte con l'immagine aggiornata (riporta branch e commit).
 - Entro circa un minuto, l'anteprima è su `https://dev.progettodighe.it/gerbillo/`. Branch e commit sono nella striscia gialla.
-- L'admin è su `/gerbillo/admin/`. Utente `gerbillo`, password su Telegram, nuova a ogni avvio e ogni 24 ore. Il messaggio sparisce quando la password non vale più: alla scadenza lo cancella il container, a ogni deploy il timer del server. Dopo la password si sceglie con chi entrare (Amministratore, Moderatore, *Gallery unlimited*, utente nuovo); con «Esci» si cambia.
+- L'admin è su `/gerbillo/admin/`. Si entra dal link «Entra nel Backend» che arriva su Telegram (#141): nuovo a ogni avvio, vale fino al riavvio successivo e si può aprire più volte. A ogni deploy il timer del server cancella il messaggio vecchio. Dopo il link si sceglie con chi entrare (Amministratore, Moderatore, *Gallery unlimited*, utente nuovo); con «Esci» si cambia.
 - La modifica diretta delle Foto è su `/gerbillo/admin/foto/<pid>` (#43). Salva in un Repository dei contenuti creato in `/tmp` all'avvio, con un commit per salvataggio, poi rifà il build: la pagina della Foto cambia dopo circa mezzo minuto. Le modifiche si perdono a ogni deploy. Per tenerle, si chiede a Claude di riportarle in `dati/arricchimento/foto/`.
-- Lo stato è su `/gerbillo/admin/stato`: memoria del container e dell'host, swap, disco, riavvii. Un messaggio Telegram con una password nuova, che non arriva dopo un deploy, significa che il container è ripartito: controlla lo stato.
+- Lo stato è su `/gerbillo/admin/stato`: memoria del container e dell'host, swap, disco, riavvii. Un messaggio Telegram con un link di accesso nuovo, che non arriva dopo un deploy, significa che il container è ripartito: controlla lo stato.
 - Woodpecker (`deploy.prdi.it`) esegue solo `.woodpecker/simulazione.yml`, su push su `main` o a mano. Non builda, non pubblica nulla e non manda notifiche.
 
 ## Ambiente cloud su claude.ai (una volta)

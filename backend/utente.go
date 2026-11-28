@@ -1,8 +1,8 @@
 package main
 
 // Utente corrente del Backend (ADR 0008, #42). Le pagine dipendono solo da utenteCorrente,
-// mai da come l'utente è stato riconosciuto: nell'anteprima è chi si sceglie dopo la password
-// usa e getta, con il bridge phpBB (bridge.go, #66) è l'utente della sessione del forum.
+// mai da come l'utente è stato riconosciuto: nell'anteprima è chi si sceglie dopo il link di
+// accesso di Telegram, con il bridge phpBB (bridge.go, #66) è l'utente della sessione del forum.
 
 import (
 	"context"
@@ -15,8 +15,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 )
 
 // utente è chi fa la richiesta. I gruppi hanno i nomi di phpBB.
@@ -93,8 +91,8 @@ func paginaBreve(titolo, corpo string) string {
 
 // cookieModeratore segnala alla Gallery pubblica che chi guarda è un Moderatore, per mostrare
 // «Modifica» nella pagina della Foto (#58). Non è segreto e non dà nessun permesso: il Backend
-// controlla sempre l'utente. Path=/ perché la Gallery sta fuori da /admin/. Con l'HTTP
-// Basic dell'anteprima non c'è un login vero: il cookie si mette a ogni pagina del Backend
+// controlla sempre l'utente. Path=/ perché la Gallery sta fuori da /admin/. Nell'anteprima
+// non c'è un login vero: il cookie si mette a ogni pagina del Backend
 // vista da un Moderatore, e /admin/esci lo toglie.
 const cookieModeratore = "gerbillo_moderatore"
 
@@ -102,8 +100,8 @@ func segnalaModeratore(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: cookieModeratore, Value: "1", Path: "/", MaxAge: 30 * 24 * 3600, SameSite: http.SameSiteLaxMode})
 }
 
-// esci toglie il cookie segnale e l'utente. L'HTTP Basic dell'anteprima resta nel browser fino
-// alla sua chiusura: rientrando si sceglie di nuovo con chi entrare.
+// esci toglie il cookie segnale e l'utente. Il cookie di accesso dell'anteprima resta:
+// rientrando si sceglie di nuovo con chi entrare.
 func esci(uc utenteCorrente) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		uc.Esci(w, r)
@@ -113,14 +111,15 @@ func esci(uc utenteCorrente) http.HandlerFunc {
 	}
 }
 
-// passwordAnteprima è l'utente corrente dell'anteprima dev (ADR 0011, #66): HTTP Basic con una
-// password usa e getta inviata via Telegram, rigenerata alla scadenza. Chi la conosce sceglie
-// con chi entrare, tra gli utentiAnteprima. Vive solo in memoria: un riavvio ne genera un'altra.
+// linkAnteprima è l'utente corrente dell'anteprima dev (ADR 0011, ADR 0022, #141): a ogni avvio
+// un token casuale, mandato su Telegram come link …/admin/accedi?t=<token>. Il link vale fino al
+// riavvio e si usa quante volte serve: l'anteprima di Telegram che lo apre non lo consuma. Chi lo
+// apre riceve il cookie di accesso e sceglie con chi entrare, tra gli utentiAnteprima.
 const (
-	durataPassword   = 24 * time.Hour
-	utenteAnteprima  = "gerbillo" // lo username dell'HTTP Basic
-	idAdminAnteprima = 2          // in phpBB l'admin creato all'installazione ha user_id 2
-	// cookieAnteprima dice chi si è scelto. Non è segreto: la password dà già tutti gli utenti.
+	idAdminAnteprima = 2 // in phpBB l'admin creato all'installazione ha user_id 2
+	// cookieAccesso porta il token: è il segreto dell'anteprima.
+	cookieAccesso = "gerbillo_accesso"
+	// cookieAnteprima dice chi si è scelto. Non è segreto: il token dà già tutti gli utenti.
 	cookieAnteprima = "gerbillo_anteprima"
 	campoAnteprima  = "anteprima_utente"
 )
@@ -147,77 +146,52 @@ func utenteScelto(chiave string) *utente {
 	return nil
 }
 
-type passwordAnteprima struct {
-	mu       sync.Mutex
-	password string
-	scadenza time.Time
-}
+type linkAnteprima struct{ token string }
 
-// nuovaPasswordAnteprima genera la password usa e getta. Con fissa non vuota (GERBILLO_PASSWORD,
-// per i test end-to-end in locale e in CI) la password è quella, non scade e non va su Telegram.
-func nuovaPasswordAnteprima(fissa string) *passwordAnteprima {
-	if fissa != "" {
-		return &passwordAnteprima{password: fissa, scadenza: time.Now().AddDate(100, 0, 0)}
-	}
-	p := &passwordAnteprima{}
-	p.mu.Lock()
-	pw, scade := p.genera()
-	p.mu.Unlock()
-	p.invia(pw, scade)
-	return p
-}
-
-// genera una password nuova; chi la chiama tiene p.mu.
-func (p *passwordAnteprima) genera() (string, time.Time) {
-	b := make([]byte, 12)
+// nuovoLinkAnteprima genera il token e manda il link su Telegram. base è l'URL pubblico del
+// Backend senza admin/ (GERBILLO_URL), per esempio https://dev.progettodighe.it/gerbillo/.
+func nuovoLinkAnteprima(base string) *linkAnteprima {
+	b := make([]byte, 24)
 	rand.Read(b) // crypto/rand: non restituisce errori (Go 1.24)
-	p.password = base64.RawURLEncoding.EncodeToString(b)
-	p.scadenza = time.Now().Add(durataPassword)
-	return p.password, p.scadenza
-}
-
-// invia la password su Telegram, fuori dal lock: la chiamata può durare.
-func (p *passwordAnteprima) invia(pw string, scade time.Time) {
-	// <code>: su Telegram un tocco copia il testo. base64url non ha caratteri HTML.
-	msg := fmt.Sprintf("Gerbillo dev %s@%s\nutente: <code>%s</code>\npassword: <code>%s</code>\nscade: %s",
-		template.HTMLEscapeString(branch), commit, utenteAnteprima, pw, scade.In(roma).Format("02/01 15:04"))
+	l := &linkAnteprima{token: base64.RawURLEncoding.EncodeToString(b)}
+	link := base + "admin/accedi?t=" + l.token
+	msg := fmt.Sprintf("Gerbillo dev %s@%s\n<a href=\"%s\">Entra nel Backend</a>\nvale fino al prossimo riavvio",
+		template.HTMLEscapeString(branch), commit, template.HTMLEscapeString(link))
 	id, err := telegram(msg)
 	if err != nil {
-		// ponytail: senza Telegram (in locale) la password va nel log del container.
-		log.Printf("telegram: %v; password: %s", err, pw)
-		return
+		// shortcut: senza Telegram (in locale e negli e2e) il link va nel log, che legge e2e/accesso.ts.
+		log.Printf("telegram: %v; accesso: %s", err, link)
+		return l
 	}
 	// Questa riga la legge gerbillo-dev-aggiorna.sh: al deploy cancella il messaggio del container
-	// vecchio, il cui timer qui sotto muore con lui.
+	// vecchio, il cui link non vale più.
 	log.Printf("telegram message_id=%d", id)
-	// ponytail: dopo un riavvio per crash il timer è perso, ci pensa il prossimo deploy (se entro
-	// le 48 ore oltre le quali Telegram non lascia cancellare).
-	time.AfterFunc(durataPassword, func() {
-		if err := telegramCancella(id); err != nil {
-			log.Printf("telegram: cancellazione di %d: %v", id, err)
-		}
-	})
+	return l
 }
 
-// passwordGiusta dice se la richiesta porta la password usa e getta, che rinnova se è scaduta.
-func (p *passwordAnteprima) passwordGiusta(r *http.Request) bool {
-	// Controllo e rinnovo sotto lo stesso lock: con richieste simultanee si rinnova una volta sola.
-	p.mu.Lock()
-	pw, scade := p.password, p.scadenza
-	scaduta := time.Now().After(scade)
-	if scaduta {
-		pw, scade = p.genera()
-	}
-	p.mu.Unlock()
-	if scaduta {
-		p.invia(pw, scade)
-	}
-	u, inviata, ok := r.BasicAuth()
-	return ok && u == utenteAnteprima && subtle.ConstantTimeCompare([]byte(inviata), []byte(pw)) == 1
+// giusto confronta un token con quello dell'avvio, a tempo costante.
+func (l *linkAnteprima) giusto(t string) bool {
+	return t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(l.token)) == 1
 }
 
-func (p *passwordAnteprima) Utente(r *http.Request) *utente {
-	if !p.passwordGiusta(r) {
+func (l *linkAnteprima) entrato(r *http.Request) bool {
+	c, err := r.Cookie(cookieAccesso)
+	return err == nil && l.giusto(c.Value)
+}
+
+// accedi è /admin/accedi?t=<token>: mette il cookie di accesso e rimanda a un URL senza token,
+// così il token non resta nella barra né nella cronologia.
+func (l *linkAnteprima) accedi(w http.ResponseWriter, r *http.Request) {
+	if !l.giusto(r.URL.Query().Get("t")) {
+		http.NotFound(w, r)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieAccesso, Value: l.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	rimanda(w, "./") // relativo: dietro nginx il Backend non vede /gerbillo/
+}
+
+func (l *linkAnteprima) Utente(r *http.Request) *utente {
+	if !l.entrato(r) {
 		return nil
 	}
 	c, err := r.Cookie(cookieAnteprima)
@@ -227,11 +201,12 @@ func (p *passwordAnteprima) Utente(r *http.Request) *utente {
 	return utenteScelto(c.Value)
 }
 
-// Accedi chiede la password, poi con chi entrare. La scelta torna alla stessa pagina.
-func (p *passwordAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
-	if !p.passwordGiusta(r) {
-		w.Header().Set("WWW-Authenticate", `Basic realm="Gerbillo dev"`)
-		http.Error(w, "password su Telegram", http.StatusUnauthorized)
+// Accedi rimanda al link di Telegram, poi chiede con chi entrare. La scelta torna alla stessa pagina.
+func (l *linkAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
+	if !l.entrato(r) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, paginaBreve("Accedi", `Per entrare apri il link di accesso che arriva su Telegram.`))
 		return
 	}
 	if scelta := r.PostFormValue(campoAnteprima); r.Method == http.MethodPost && utenteScelto(scelta) != nil {
@@ -247,6 +222,7 @@ func (p *passwordAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, paginaBreve("Con chi entri?", `<h1>Con chi entri?</h1><form method="post">`+bottoni.String()+`</form>`))
 }
 
-func (p *passwordAnteprima) Esci(w http.ResponseWriter, _ *http.Request) {
+// Esci toglie solo la scelta: il cookie di accesso resta, e rientrando si sceglie di nuovo.
+func (l *linkAnteprima) Esci(w http.ResponseWriter, _ *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookieAnteprima, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
