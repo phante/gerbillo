@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -30,8 +31,10 @@ var roma, _ = time.LoadLocation("Europe/Rome")
 
 var avvio = time.Now()
 
+// comandi sono i sottocomandi oltre a serve. importa si aggiunge solo con -tags migrazione.
+var comandi = map[string]func([]string) error{"indice-entita": indiceEntita, "varianti": generaVarianti, "build": build}
+
 func main() {
-	comandi := map[string]func([]string) error{"importa": importa, "indice-entita": indiceEntita, "varianti": generaVarianti, "build": build}
 	if len(os.Args) >= 2 && comandi[os.Args[1]] != nil {
 		if err := comandi[os.Args[1]](os.Args[2:]); err != nil {
 			log.Fatal(err)
@@ -39,7 +42,8 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || os.Args[1] != "serve" {
-		fmt.Fprintln(os.Stderr, "uso: gerbillo serve | importa | indice-entita | varianti | build")
+		nomi := slices.Sorted(maps.Keys(comandi))
+		fmt.Fprintln(os.Stderr, "uso: gerbillo serve | "+strings.Join(nomi, " | "))
 		os.Exit(2)
 	}
 	// Con GERBILLO_BRIDGE l'utente corrente è quello del forum (#66). Nell'anteprima, che non ha

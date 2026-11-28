@@ -1,11 +1,11 @@
-# Immagine dell'anteprima dev (ADR 0011): un solo binario, più git per i commit della
+# Immagine dell'anteprima dev (ADR 0011), con il codice di Migrazione (ADR 0020, #132): un solo binario, più git per i commit della
 # modifica delle Foto nel Repository dei contenuti, che il Backend crea in /tmp (#43).
 FROM golang:1.27-alpine AS build
 ARG BRANCH=locale
 ARG COMMIT=sconosciuto
 WORKDIR /src
 COPY backend/ .
-RUN CGO_ENABLED=0 go build -trimpath -tags nodynamic \
+RUN CGO_ENABLED=0 go build -trimpath -tags nodynamic,migrazione \
     -ldflags "-s -w -X main.branch=${BRANCH} -X main.commit=${COMMIT}" -o /gerbillo .
 
 FROM alpine:3.22
