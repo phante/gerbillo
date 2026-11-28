@@ -16,8 +16,15 @@ COPY dist/ /dist/
 COPY seme/ /seme/
 # Il container gira con la radice in sola lettura: git scrive la sua configurazione in /tmp.
 ENV HOME=/tmp
-# URL pubblico del Backend, per il link di accesso mandato su Telegram (#141).
-ENV GERBILLO_URL=https://dev.progettodighe.it/gerbillo/
+# Configurazione dell'anteprima (#131, .env.esempio). GERBILLO_BASE e GERBILLO_ALBUMS_URL sono
+# quelle di scripts/anteprima-gallery.sh: il Backend rifà lo stesso build dopo ogni modifica.
+ARG STRISCIA=""
+ENV GERBILLO_URL=https://dev.progettodighe.it/gerbillo/ \
+    GERBILLO_DIST=/dist GERBILLO_SEME=/seme \
+    GERBILLO_CONTENUTI=/tmp/contenuti GERBILLO_DIST_MODIFICHE=/tmp/dist GERBILLO_REDAZIONE=/tmp/redazione.json \
+    GERBILLO_STATO_HOST=/stato/stato.json \
+    GERBILLO_BASE=/gerbillo/ GERBILLO_ALBUMS_URL=https://progettodighe.it/gallery/albums/ \
+    GERBILLO_STRISCIA="${STRISCIA}"
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/gerbillo", "serve"]

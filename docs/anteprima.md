@@ -1,0 +1,44 @@
+# Anteprima
+
+L'anteprima dev di Gerbillo su `dev.progettodighe.it/gerbillo/`, con i soli dati di test (ADR 0011, ADR 0020).
+
+## Decisioni già prese (non ridiscuterle)
+
+- **`testdata/` è pubblico per scelta.** Le dighe vengono dal Sito principale, che è pubblico. Coppermine è anonimizzato (username e Autore pseudonimizzati, EXIF ridotto alla data di scatto; Coppermine non salva il GPS), e non contiene gli album riservati né le loro Foto. Si usa liberamente in test, commit e anteprima.
+- **Ogni misura di sicurezza va motivata da un rischio concreto.** Niente blocchi né protezioni a priori su dati anonimizzati o di test. La prudenza vale per il server di produzione e per le credenziali vere.
+- **Ogni push su qualunque branch pubblica l'anteprima**, e vince l'ultimo push.
+
+## Dati di test
+
+- La configurazione è nell'ambiente (ADR 0020, #131): le variabili sono in `.env.esempio`, quelle dell'anteprima nel `Dockerfile`. Sul Mac `.env` (fuori da git) lo carica mise.
+
+- MySQL 8.0 con `testdata/coppermine.sql.gz` caricato, database e tabelle con i nomi della produzione, utente `gerbillo_ro`.
+- `testdata/arricchimento/` è il Livello di arricchimento dei dati di test, con la stessa struttura di quello vero (`mappature.yaml`, `foto/<pid>.yaml`, Entità senza pagina in `entita/<sezione>/<nome>.yaml`). È un dato di test, non una fonte: l'anteprima e gli e2e lo applicano con `importa -arricchimento` e `build -arricchimento` (#38, #39, #134).
+- Test (ADR 0017): `go test ./...` in `backend/`, con e senza `-tags migrazione`; quelli end-to-end con `scripts/anteprima-gallery.sh` (una volta, scrive `dist/` e `seme/`) e poi `npm ci && npx playwright test` in `e2e/`. Prima di un merge su `main` devono essere verdi.
+
+## Anteprima
+
+- Ogni push avvia GitHub Actions (`.github/workflows/anteprima.yml`), che pubblica `ghcr.io/phante/gerbillo:dev`. Su Telegram arriva un messaggio solo se la build fallisce; se riesce, l'avviso è il messaggio con il link di accesso nuovo, mandato dal container quando riparte con l'immagine aggiornata (riporta branch e commit).
+- Entro circa un minuto, l'anteprima è su `https://dev.progettodighe.it/gerbillo/`. Branch e commit sono nella striscia gialla.
+- L'admin è su `/gerbillo/admin/`. Si entra dal link «Entra nel Backend» che arriva su Telegram (#141): nuovo a ogni avvio, vale fino al riavvio successivo e si può aprire più volte. A ogni deploy il timer del server cancella il messaggio vecchio. Dopo il link si sceglie con chi entrare (Amministratore, Moderatore, *Gallery unlimited*, utente nuovo); con «Esci» si cambia.
+- La modifica diretta delle Foto è su `/gerbillo/admin/foto/<pid>` (#43). Salva in un Repository dei contenuti creato in `/tmp` all'avvio, con un commit per salvataggio, poi rifà il build: la pagina della Foto cambia dopo circa mezzo minuto. Le modifiche si perdono a ogni deploy.
+- Lo stato è su `/gerbillo/admin/stato`: memoria del container e dell'host, swap, disco, riavvii. Un messaggio Telegram con un link di accesso nuovo, che non arriva dopo un deploy, significa che il container è ripartito: controlla lo stato.
+- Woodpecker (`deploy.prdi.it`) esegue solo `.woodpecker/simulazione.yml`, su push su `main` o a mano. Non builda, non pubblica nulla e non manda notifiche.
+
+## Setup del server
+
+Snippet nginx, script, unit e env file sono in Ansible (`progettodighe-server`, ruolo `progettodighe_it`, tag `gerbillo_dev`), che li installa e avvia il timer:
+
+```bash
+ansible-playbook configure.yml --tags gerbillo_dev --check --diff
+ansible-playbook configure.yml --tags gerbillo_dev
+```
+
+Quando cambiano i file in `server/`, vanno ricopiati in `roles/progettodighe_it/files/gerbillo/`. L'ambiente ha le variabili di `server/gerbillo-dev.env.example`.
+
+Verifica:
+- `systemctl list-timers gerbillo-dev.timer`;
+- `sudo /usr/local/bin/gerbillo-dev-aggiorna.sh` (al primo giro avvia il container);
+- `curl -s localhost:8090/`.
+
+Il package `ghcr.io/phante/gerbillo` deve essere **pubblico**, altrimenti il server non riesce a scaricarlo: GitHub → Packages → gerbillo → Package settings → Change visibility.

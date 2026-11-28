@@ -28,7 +28,7 @@ func importa(args []string) error {
 	fs := flag.NewFlagSet("importa", flag.ExitOnError)
 	fs.Parse(args)
 	// GERBILLO_INDICE (per il rapporto sulla Mappatura), GERBILLO_ARRICCHIMENTO (anteprima:
-	// dati/arricchimento) e GERBILLO_VOCABOLARIO (dati/vocabolario.yaml: rifiuta le categories
+	// testdata/arricchimento) e GERBILLO_VOCABOLARIO (dati/vocabolario.yaml: rifiuta le categories
 	// che non conosce) sono facoltative.
 	var a ambiente
 	contenuti := a.serve("GERBILLO_CONTENUTI")

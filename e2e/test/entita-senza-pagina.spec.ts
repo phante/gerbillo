@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// ADR 0018: dighe/verzasca di dati/arricchimento/entita/, con le Foto 143, 144 e 145. Nella
+// ADR 0018: dighe/verzasca di testdata/arricchimento/entita/, con le Foto 143, 144 e 145. Nella
 // Gallery pubblica è una pagina come le altre: solo il link al sito non c'è.
 test('un\'Entità senza pagina sul sito è una pagina come le altre', async ({ page }) => {
   await page.goto('dighe/verzasca/');
