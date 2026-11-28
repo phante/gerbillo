@@ -139,7 +139,7 @@ func compresso(f string, d []byte) []byte {
 // rotteBackend registra le pagine del Backend. Senza redazione (manca il seme) ci sono
 // solo la home e lo stato.
 func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
-	// Il browser rimanda l'HTTP Basic anche dalle richieste di altri siti: CrossOriginProtection
+	// Il browser rimanda i cookie di accesso anche dalle richieste di altri siti: CrossOriginProtection
 	// rifiuta quelle che cambiano qualcosa.
 	mod := func(h http.HandlerFunc) http.Handler {
 		return http.NewCrossOriginProtection().Handler(soloModeratore(uc, h))
@@ -149,6 +149,9 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.HandleFunc("/admin", conBarra)
 	mux.HandleFunc("/admin/statico/", statico)
 	mux.HandleFunc("/admin/esci", esci(uc)) // senza utente: chi esce non deve rifare l'accesso
+	if l, ok := uc.(*linkAnteprima); ok {
+		mux.HandleFunc("/admin/accedi", l.accedi) // col bridge la rotta non esiste (#141)
+	}
 	mux.Handle("/admin/stato", mod(stato))
 	mux.Handle("/admin/widget", mod(statoWidget(red))) // senza .json: vedi staticiBackend
 	if red == nil {

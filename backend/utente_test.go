@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // utenteFinto riconosce sempre lo stesso utente, o nessuno.
@@ -84,38 +83,78 @@ func TestSoloModeratore(t *testing.T) {
 	}
 }
 
-func TestPasswordAnteprima(t *testing.T) {
-	p := &passwordAnteprima{password: "segreta", scadenza: time.Now().Add(time.Hour)}
-	r := httptest.NewRequest("GET", "/admin/", nil)
-	if p.Utente(r) != nil {
-		t.Error("senza password non è un ospite")
-	}
-	r.SetBasicAuth(utenteAnteprima, "sbagliata")
-	if p.Utente(r) != nil {
-		t.Error("password sbagliata riconosciuta")
+// #141: con il token giusto si entra e si torna a un URL senza token; sbagliato o assente no.
+func TestLinkAnteprima(t *testing.T) {
+	l := &linkAnteprima{token: "segreto"}
+	for _, q := range []string{"", "?t=", "?t=sbagliato", "?t=segret"} {
+		w := httptest.NewRecorder()
+		l.accedi(w, httptest.NewRequest("GET", "/admin/accedi"+q, nil))
+		if w.Code != http.StatusNotFound || len(w.Result().Cookies()) != 0 {
+			t.Errorf("%q: HTTP %d, cookie %v", q, w.Code, w.Result().Cookies())
+		}
 	}
 	w := httptest.NewRecorder()
-	p.Accedi(w, r)
-	if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") == "" {
-		t.Errorf("Accedi senza password: HTTP %d, %v", w.Code, w.Header())
+	l.accedi(w, httptest.NewRequest("GET", "/admin/accedi?t=segreto", nil))
+	if w.Code != http.StatusSeeOther || strings.Contains(w.Header().Get("Location"), "segreto") {
+		t.Fatalf("HTTP %d, Location %q", w.Code, w.Header().Get("Location"))
 	}
-	// La scelta da sola non basta.
+	accesso := w.Result().Cookies()[0]
+	// Il link si riusa: l'anteprima di Telegram non lo consuma.
+	w = httptest.NewRecorder()
+	l.accedi(w, httptest.NewRequest("GET", "/admin/accedi?t=segreto", nil))
+	if w.Code != http.StatusSeeOther {
+		t.Errorf("seconda apertura: HTTP %d", w.Code)
+	}
+
+	r := httptest.NewRequest("GET", "/admin/", nil)
 	r.AddCookie(&http.Cookie{Name: cookieAnteprima, Value: "admin"})
-	if p.Utente(r) != nil {
-		t.Error("cookie senza password riconosciuto")
+	if l.Utente(r) != nil {
+		t.Error("scelta senza accesso riconosciuta")
+	}
+	w = httptest.NewRecorder()
+	l.Accedi(w, r)
+	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Telegram") {
+		t.Errorf("Accedi senza accesso: HTTP %d: %s", w.Code, w.Body)
+	}
+	falso := httptest.NewRequest("GET", "/admin/", nil)
+	falso.AddCookie(&http.Cookie{Name: cookieAccesso, Value: "sbagliato"})
+	falso.AddCookie(&http.Cookie{Name: cookieAnteprima, Value: "admin"})
+	if l.Utente(falso) != nil {
+		t.Error("cookie di accesso falso riconosciuto")
+	}
+	r.AddCookie(accesso)
+	if u := l.Utente(r); u == nil || u.ID != idAdminAnteprima {
+		t.Errorf("con accesso e scelta: %+v", u)
 	}
 }
 
-// #66: dopo la password si sceglie con chi entrare, e i permessi seguono la scelta.
+// Con il bridge la rotta del link non esiste; con l'anteprima sì.
+func TestRottaAccedi(t *testing.T) {
+	for _, c := range []struct {
+		uc     utenteCorrente
+		codice int
+	}{{nuovoBridge("http://127.0.0.1:1/", "", "phpbb3_x"), http.StatusUnauthorized}, {&linkAnteprima{token: "x"}, http.StatusSeeOther}} {
+		mux := http.NewServeMux()
+		rotteBackend(mux, c.uc, nil)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", "/admin/accedi?t=x", nil))
+		if w.Code != c.codice {
+			t.Errorf("%T: HTTP %d, atteso %d", c.uc, w.Code, c.codice)
+		}
+	}
+}
+
+// #66: dopo il link si sceglie con chi entrare, e i permessi seguono la scelta.
 func TestSceltaAnteprima(t *testing.T) {
-	p := &passwordAnteprima{password: "segreta", scadenza: time.Now().Add(time.Hour)}
+	l := &linkAnteprima{token: "segreto"}
+	accesso := &http.Cookie{Name: cookieAccesso, Value: "segreto"}
 	r := httptest.NewRequest("GET", "/admin/", nil)
-	r.SetBasicAuth(utenteAnteprima, "segreta")
-	if p.Utente(r) != nil {
+	r.AddCookie(accesso)
+	if l.Utente(r) != nil {
 		t.Error("utente riconosciuto prima della scelta")
 	}
 	w := httptest.NewRecorder()
-	p.Accedi(w, r)
+	l.Accedi(w, r)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Gallery unlimited") {
 		t.Errorf("pagina di scelta: HTTP %d: %s", w.Code, w.Body)
 	}
@@ -127,16 +166,16 @@ func TestSceltaAnteprima(t *testing.T) {
 	}{{"admin", true, gruppoAdmin}, {"moderatore", true, gruppoModeratori}, {"unlimited", false, gruppoUnlimited}, {"nuovo", false, gruppoNuovi}} {
 		post := httptest.NewRequest("POST", "/admin/foto/?x=1", strings.NewReader(campoAnteprima+"="+c.chiave))
 		post.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		post.SetBasicAuth(utenteAnteprima, "segreta")
+		post.AddCookie(accesso)
 		w := httptest.NewRecorder()
-		p.Accedi(w, post)
+		l.Accedi(w, post)
 		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "?x=1" {
 			t.Fatalf("%s: HTTP %d, Location %q", c.chiave, w.Code, w.Header().Get("Location"))
 		}
 		g := httptest.NewRequest("GET", "/admin/", nil)
-		g.SetBasicAuth(utenteAnteprima, "segreta")
+		g.AddCookie(accesso)
 		g.AddCookie(w.Result().Cookies()[0])
-		u := p.Utente(g)
+		u := l.Utente(g)
 		if u == nil || u.Moderatore() != c.moderatore || !slices.Contains(u.Gruppi, c.gruppo) {
 			t.Errorf("%s: utente %+v", c.chiave, u)
 		}
@@ -144,7 +183,7 @@ func TestSceltaAnteprima(t *testing.T) {
 
 	// Una scelta che non esiste non entra.
 	r.AddCookie(&http.Cookie{Name: cookieAnteprima, Value: "root"})
-	if u := p.Utente(r); u != nil {
+	if u := l.Utente(r); u != nil {
 		t.Errorf("scelta inventata: %+v", u)
 	}
 }

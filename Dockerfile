@@ -16,6 +16,8 @@ COPY dist/ /dist/
 COPY seme/ /seme/
 # Il container gira con la radice in sola lettura: git scrive la sua configurazione in /tmp.
 ENV HOME=/tmp
+# URL pubblico del Backend, per il link di accesso mandato su Telegram (#141).
+ENV GERBILLO_URL=https://dev.progettodighe.it/gerbillo/
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/gerbillo", "serve"]
