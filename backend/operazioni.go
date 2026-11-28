@@ -43,9 +43,14 @@ func (o operazione) Mostrate() []int   { return o.Pid[:min(len(o.Pid), 12)] }
 func (o operazione) Altre() int        { return max(len(o.Pid)-12, 0) }
 func (o operazione) Annullabile() bool { return o.annullabile && o.AnnullataDa == "" }
 
+// comandoGit è git nella cartella dir, con gerbillo come committer (#121).
+func comandoGit(dir string, a ...string) *exec.Cmd {
+	return exec.Command("git", append([]string{"-C", dir, "-c", "user.name=gerbillo", "-c", "user.email=gerbillo@localhost"}, a...)...)
+}
+
 // git esegue git nel Repository dei contenuti e ne restituisce l'uscita.
 func (r *redazione) git(a ...string) (string, error) {
-	c := exec.Command("git", append([]string{"-C", r.contenuti, "-c", "user.name=gerbillo", "-c", "user.email=gerbillo@localhost"}, a...)...)
+	c := comandoGit(r.contenuti, a...)
 	var out, errb bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errb
 	if err := c.Run(); err != nil {
