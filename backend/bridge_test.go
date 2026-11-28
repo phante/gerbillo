@@ -21,7 +21,7 @@ func bridgeFinto(t *testing.T, codice int, risposta string) (*bridgeForum, *int,
 		w.Write([]byte(risposta))
 	}))
 	t.Cleanup(s.Close)
-	return nuovoBridge(s.URL, "https://forum/ucp.php?mode=login"), &chiamate, &cookie
+	return nuovoBridge(s.URL, "https://forum/ucp.php?mode=login", "phpbb3_x"), &chiamate, &cookie
 }
 
 func richiestaForum() *http.Request {
@@ -99,5 +99,28 @@ func TestBridgeAccedi(t *testing.T) {
 	b.Accedi(w, httptest.NewRequest("GET", "/admin/", nil))
 	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "ucp.php?mode=login") {
 		t.Errorf("HTTP %d: %s", w.Code, w.Body)
+	}
+}
+
+// #120: con due cookie …_sid vale quello del forum configurato, anche se arriva per secondo.
+func TestBridgeSidDelForum(t *testing.T) {
+	b, chiamate, _ := bridgeFinto(t, http.StatusOK, rispostaModeratore)
+	r := httptest.NewRequest("GET", "/admin/", nil)
+	r.Header.Set("Cookie", "altro_sid=fisso; phpbb3_x_u=8; phpbb3_x_sid=abc")
+	if b.sidForum(r) != "abc" {
+		t.Fatalf("sid %q", b.sidForum(r))
+	}
+	b.Utente(r)
+	// Esce dal forum e ne entra un altro: il sid cambia, l'altro cookie no.
+	r2 := httptest.NewRequest("GET", "/admin/", nil)
+	r2.Header.Set("Cookie", "altro_sid=fisso; phpbb3_x_u=9; phpbb3_x_sid=def")
+	b.Utente(r2)
+	if *chiamate != 2 {
+		t.Errorf("chiamate al bridge: %d, attese 2", *chiamate)
+	}
+	solo := httptest.NewRequest("GET", "/admin/", nil)
+	solo.Header.Set("Cookie", "altro_sid=fisso")
+	if b.sidForum(solo) != "" {
+		t.Error("cookie _sid di un'altra applicazione usato come sessione")
 	}
 }
