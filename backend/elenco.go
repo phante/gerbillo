@@ -209,6 +209,8 @@ type corpoElencoBackend struct {
 	Sistemare     []string     // i «Da sistemare» attivi, da rimandare con il modulo
 	Filtro        string       // la query del filtro senza la pagina: la selezione vale per lui (#50)
 	Togli         []voceFiltro // con l'elenco vuoto: i filtri attivi, da togliere uno a uno
+	UnaAllaVolta  string       // con un «Da sistemare» attivo: la prima Foto della coda (#128)
+	FineCoda      bool         // si torna dalla coda finita
 }
 
 func (r *redazione) avvisoBuild() string {
@@ -230,6 +232,12 @@ func (r *redazione) elencoFoto(w http.ResponseWriter, req *http.Request) {
 	c := corpoElencoBackend{Filtri: f.vociDaSistemare(idx), Totale: len(trovate), Query: f.query(),
 		Faccette: f.faccette(idx, r.vociNote().testoSlug), Testo: f.testo, Ordine: cmp.Or(f.ordine, "album"), Attivi: f.attivi(), Sistemare: f.sistemare,
 		Filtro: f.valoriURL().Encode()}
+	if len(f.sistemare) > 0 {
+		c.UnaAllaVolta = r.primaDellaCoda(f)
+	}
+	if req.URL.Query().Get("coda") == "finita" {
+		c.FineCoda = true
+	}
 	for _, o := range ordinamenti {
 		c.Ordinamenti = append(c.Ordinamenti, opzioneFaccetta{Valore: o.chiave, Testo: o.nome})
 	}

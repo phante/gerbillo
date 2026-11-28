@@ -1,12 +1,17 @@
 {{define "foto"}}{{template "testa" .}}
 {{with .Corpo}}
-<nav class="naviga" aria-label="Elenco">
+{{if .Coda}}{{with .Coda}}<nav class="naviga" aria-label="Coda">
+  <a class="link blue" href="{{.Elenco}}">← Elenco</a>
+  <span class="nota">{{.N}} di {{.M}}</span>
+  <span class="flex-auto"></span>
+  <a class="pulsante pulsante-secondario" href="{{.Salta}}">Salta</a>
+</nav>{{end}}{{else}}<nav class="naviga" aria-label="Elenco">
   <a class="link blue" href="{{.Elenco}}">← Elenco</a>
   {{if .Pos}}<span class="nota">{{.Pos}} di {{.Tot}}</span>{{end}}
   <span class="flex-auto"></span>
   {{if .Prima}}<a class="pulsante pulsante-secondario" href="{{.Prima}}" rel="prev" aria-label="Foto precedente">←</a>{{end}}
   {{if .Dopo}}<a class="pulsante pulsante-secondario" href="{{.Dopo}}" rel="next" aria-label="Foto successiva">→</a>{{end}}
-</nav>
+</nav>{{end}}
 {{$c := .}}{{with .Testata}}<figure class="foto-scheda">
   {{if .Immagine}}<a href="{{$c.Pubblica}}"><img src="{{.Immagine}}" alt="Foto {{$c.Pid}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}}></a>{{end}}
   <figcaption><a class="link blue" href="{{$c.Pubblica}}">Pagina pubblica della Foto</a></figcaption>
@@ -32,7 +37,7 @@
 
 {{/* Il modulo salva con htmx e si sostituisce con la risposta: valori salvati ed esito.
      Alpine segna le modifiche non ancora salvate. */}}
-{{define "modulo"}}<form id="modulo" class="modulo" method="post" hx-post="foto/{{.Pid}}" hx-target="this" hx-swap="outerHTML"
+{{define "modulo"}}<form id="modulo" class="modulo" method="post" hx-post="{{if .Azione}}{{.Azione}}{{else}}foto/{{.Pid}}{{end}}" hx-target="this" hx-swap="outerHTML"
   x-data="{ cambiato: false }" @input="cambiato = true" @change="cambiato = true">
 {{if .Errore}}<p class="esito errore" role="alert">{{.Errore}}</p>{{end}}
 {{if .Salvato}}<p class="esito ok" role="status">{{.Salvato}}</p>{{end}}
