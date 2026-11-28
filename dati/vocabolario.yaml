@@ -35,3 +35,10 @@ tags_interni:
     - nome: da-separare
       etichetta: Album da dividere
       descrizione: "l'album copre più pagine: le Foto vanno divise"
+    # Dalla Sincronizzazione con Coppermine (#133).
+    - nome: file-cambiato
+      etichetta: File cambiato in Coppermine
+      descrizione: "il file in albums/ non ha più l'impronta della voce coppermine: controlla la Foto"
+    - nome: tolta-da-coppermine
+      etichetta: Tolta da Coppermine
+      descrizione: "il pid non c'è più in Coppermine: decidi se la Foto resta"

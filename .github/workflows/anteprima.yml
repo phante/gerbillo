@@ -128,6 +128,12 @@ jobs:
           GERBILLO_ALBUMS_URL=http://127.0.0.1:8092/albums/ GERBILLO_STORE_COPPERMINE=http://127.0.0.1:8092/albums/ \
             GERBILLO_IMPRONTE= scripts/anteprima-gallery.sh 127.0.0.1:3306
           kill $finto
+      # La Sincronizzazione sul dump appena caricato e sull'Importazione di seme/ (#133).
+      - name: sincronizzazione sul dump
+        working-directory: backend
+        env:
+          GERBILLO_TEST_MYSQL_ADDR: 127.0.0.1:3306
+        run: go test -run TestSincronizzaDump -v ./...
       - name: playwright
         working-directory: e2e
         run: |
