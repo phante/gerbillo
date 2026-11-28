@@ -1,6 +1,6 @@
 # Correzioni degli utenti con coda di moderazione
 
-Deciso il 24/10/2026, nel grilling di #5. Dal 28/11/2026 chi salta la coda lo dicono i Permessi dei Gruppi (ADR 0022): le regole qui sotto sono quelle di partenza di `gruppi.yaml`. Arriva con lo Switch: prima non ci sono Contributori, e le Foto le corregge solo un Moderatore.
+Deciso il 24/10/2026, nel grilling di #5. Dal 28/11/2026 chi salta la coda lo dicono i Permessi dei Gruppi (ADR 0022): le regole qui sotto sono quelle di partenza di `groups.yaml`. Arriva con lo Switch: prima non ci sono Contributori, e le Foto le corregge solo un Moderatore.
 
 Chiunque abbia una sessione del forum può proporre una Correzione a una Foto pubblicata, dal link "Segnala una correzione" della pagina della Foto. Il link apre nel Backend un modulo con il pid già compilato. La Correzione è strutturata: valori nuovi per i campi, con una nota facoltativa. Il Moderatore la approva o la rifiuta con un clic, senza riscrivere a mano ciò che l'utente ha già detto.
 
