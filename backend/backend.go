@@ -20,7 +20,8 @@ import (
 )
 
 var modelliBackend = template.Must(template.New("").Funcs(template.FuncMap{
-	"icona": icona,
+	"icona":     icona,
+	"pidValido": pidValido,
 	// dict passa più valori a un modello: {{template "x" (dict "a" 1 "b" 2)}}.
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
@@ -178,4 +179,6 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.Handle("/admin/blocco/", mod(red.blocco))
 	mux.Handle("/admin/operazioni", mod(red.paginaOperazioni))
 	mux.Handle("/admin/operazioni/", mod(red.paginaOperazioni))
+	mux.HandleFunc("/admin/entita", conBarra)
+	mux.Handle("/admin/entita/", mod(red.paginaEntita))
 }

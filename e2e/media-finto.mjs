@@ -29,7 +29,14 @@ const png = Buffer.concat([
 ]);
 
 const porta = Number(process.env.PORTA_MEDIA || 8092);
+// Anche Nominatim finto (#62): i test e la CI non chiamano quello vero.
+const valtellina = JSON.stringify({ address: { county: 'Provincia di Sondrio', state: 'Lombardia', country: 'Italia' } });
 http.createServer((req, res) => {
+  if (req.url.startsWith('/nominatim/reverse')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(valtellina);
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length });
   res.end(req.method === 'HEAD' ? undefined : png);
 }).listen(porta, '127.0.0.1');

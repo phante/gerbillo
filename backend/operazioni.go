@@ -31,8 +31,9 @@ type operazione struct {
 	Tipo          string // «Modifica», «In blocco», «Annullamento»
 	Campi         string
 	Pid           []string
-	Annulla       string // l'hash che questa operazione annulla
-	AnnullataDa   string // l'hash dell'annullamento, se c'è
+	Entita        []string // Slug delle Entità della Gallery toccate (#62)
+	Annulla       string   // l'hash che questa operazione annulla
+	AnnullataDa   string   // l'hash dell'annullamento, se c'è
 	Esito, Errore string
 	CambiateDopo  []string
 	annullabile   bool
@@ -60,15 +61,16 @@ func (r *redazione) git(a ...string) (string, error) {
 }
 
 var (
-	reFileFoto  = regexp.MustCompile(`^arricchimento/foto/([0-9a-z]+)\.yaml$`)
-	reTrailer   = regexp.MustCompile(`(?m)^(Operazione|Annulla): (\S+)$`)
-	reCampiDopo = regexp.MustCompile(`: ([a-z., ]+)$`)
+	reFileFoto   = regexp.MustCompile(`^arricchimento/foto/([0-9a-z]+)\.yaml$`)
+	reFileEntita = regexp.MustCompile(`^entita/([a-z0-9_-]+/[a-z0-9_-]+)\.yaml$`)
+	reTrailer    = regexp.MustCompile(`(?m)^(Operazione|Annulla): (\S+)$`)
+	reCampiDopo  = regexp.MustCompile(`: ([a-z., ]+)$`)
 )
 
 // operazioni legge i commit del Backend, dal più recente.
 func (r *redazione) operazioni() ([]operazione, error) {
 	out, err := r.git("log", "-n", strconv.Itoa(maxOperazioni), "--author=@gerbillo.invalid",
-		"--format=%x1e%H%x00%an%x00%aI%x00%s%x00%b%x00", "--name-only", "--", "arricchimento")
+		"--format=%x1e%H%x00%an%x00%aI%x00%s%x00%b%x00", "--name-only", "--", "arricchimento", "entita")
 	if err != nil {
 		return nil, err
 	}
@@ -99,10 +101,15 @@ func (r *redazione) operazioni() ([]operazione, error) {
 		for _, f := range strings.Fields(parti[5]) {
 			if m := reFileFoto.FindStringSubmatch(f); m != nil {
 				o.Pid = append(o.Pid, m[1])
+			} else if m := reFileEntita.FindStringSubmatch(f); m != nil {
+				o.Entita = append(o.Entita, m[1])
 			}
 		}
 		slices.SortFunc(o.Pid, cmpPid)
-		o.annullabile = len(o.Pid) > 0
+		if len(o.Pid) == 0 && len(o.Entita) > 0 && o.Tipo == "Modifica" {
+			o.Tipo = "Entità"
+		}
+		o.annullabile = len(o.Pid)+len(o.Entita) > 0
 		ops = append(ops, o)
 	}
 	for i := range ops {
@@ -117,6 +124,9 @@ func (r *redazione) cambiateDopo(op operazione) ([]string, error) {
 	for _, p := range op.Pid {
 		file = append(file, filepath.ToSlash(filepath.Join("arricchimento", fileFoto(p))))
 	}
+	for _, e := range op.Entita {
+		file = append(file, "entita/"+e+".yaml")
+	}
 	out, err := r.git(append([]string{"log", "--format=", "--name-only", op.Hash + "..HEAD", "--"}, file...)...)
 	if err != nil {
 		return nil, err
@@ -125,6 +135,8 @@ func (r *redazione) cambiateDopo(op operazione) ([]string, error) {
 	for _, f := range strings.Fields(out) {
 		if m := reFileFoto.FindStringSubmatch(f); m != nil && !slices.Contains(pid, m[1]) {
 			pid = append(pid, m[1])
+		} else if m := reFileEntita.FindStringSubmatch(f); m != nil && !slices.Contains(pid, m[1]) {
+			pid = append(pid, m[1]) // uno Slug: la pagina lo mostra con il suo link
 		}
 	}
 	slices.SortFunc(pid, cmpPid)

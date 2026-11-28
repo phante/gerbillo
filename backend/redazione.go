@@ -105,6 +105,8 @@ type redazione struct {
 
 	rigenera *rigeneratore // nil: niente «Rigenera le Varianti» (#138)
 
+	nominatim *nominatim // nil: le aree delle Entità non si propongono (#62)
+
 	mu              sync.Mutex
 	inCorso, ancora bool
 	ultimo          *esitoBuild // nil finché non finisce il primo build
@@ -764,7 +766,7 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	}
 	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
 		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
-		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTI"))}
+		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTI")), nominatim: nominatimDaAmbiente()}
 	if err := r.caricaIndice(); err != nil {
 		log.Printf("indice della redazione: %v", err)
 	}
