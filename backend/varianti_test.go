@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/gen2brain/webp"
@@ -106,5 +107,23 @@ func TestCopiaDocumento(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "documento.pdf")); string(b) != "%PDF-1.4" {
 		t.Errorf("documento.pdf: %q", b)
+	}
+}
+
+// #119: le Varianti seguono la regola del build. Una Foto riservata non le ha; una di un album
+// con «pubblica» in riservati.yaml, o con riservata: false nella sua scheda, sì.
+func TestVariantiSoloFotoPubbliche(t *testing.T) {
+	dir, _ := contenutiProva(t)
+	foto, err := leggiFotoImportate(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	for _, f := range foto {
+		got = append(got, f.pid)
+	}
+	// 6: album 40 «pubblica»; 9: riservata: false. Fuori 7 (album «cancella»), 8 (riservata), 10 (altro).
+	if want := []int{1, 2, 3, 4, 5, 6, 9}; !slices.Equal(got, want) {
+		t.Errorf("Foto con Varianti %v, attese %v", got, want)
 	}
 }
