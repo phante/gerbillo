@@ -52,7 +52,7 @@ var (
 var (
 	reSlug = regexp.MustCompile(`^[a-z0-9_-]+/[a-z0-9_-]+$`)
 	// Prime parti degli URL della Gallery pubblica che non sono Entità.
-	percorsiRiservati = []string{"altre", "cerca", "contributori", "f", "statico"}
+	percorsiRiservati = []string{"altre", "categorie", "cerca", "contributori", "f", "statico"}
 )
 
 func slugValido(s string) bool {

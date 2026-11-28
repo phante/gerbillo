@@ -102,8 +102,16 @@ func build(args []string) error {
 	}
 	o := opzioniDaAmbiente()
 	o.confronta = *confronta
-	return eseguiBuild(configBuild{contenuti: contenuti, dist: dist, indice: indice,
-		arricchimento: os.Getenv("GERBILLO_ARRICCHIMENTO"), redazione: *redazione, o: o})
+	cb := configBuild{contenuti: contenuti, dist: dist, indice: indice,
+		arricchimento: os.Getenv("GERBILLO_ARRICCHIMENTO"), redazione: *redazione, o: o}
+	if p := os.Getenv("GERBILLO_VOCABOLARIO"); p != "" {
+		voc, err := leggiVocabolario(p)
+		if err != nil {
+			return err
+		}
+		cb.etichette = voc.Etichette
+	}
+	return eseguiBuild(cb)
 }
 
 // configBuild è quello che serve a un build: build lo legge dall'ambiente e dai flag.
@@ -111,6 +119,7 @@ type configBuild struct {
 	contenuti, dist, indice, arricchimento string
 	redazione                              string // facoltativo: dove scrivere l'indice della redazione
 	o                                      opzioniBuild
+	etichette                              map[string]string // delle Categorie, dal vocabolario (#73)
 }
 
 func eseguiBuild(cb configBuild) error {
@@ -125,7 +134,7 @@ func eseguiBuild(cb configBuild) error {
 	if err := os.MkdirAll(nuova, 0o755); err != nil { // con -confronta può restare vuota
 		return err
 	}
-	b := &builder{opzioniBuild: o, c: cont, dir: nuova}
+	b := &builder{opzioniBuild: o, c: cont, dir: nuova, etichette: cb.etichette}
 	pagine.Funcs(template.FuncMap{"statico": b.statico})
 	if err := b.tutto(); err != nil {
 		return err
@@ -173,6 +182,9 @@ type builder struct {
 	// per ogni Foto: l'elenco in cui sta (per precedente e successiva) e la sua posizione
 	contesto map[string]contestoFoto
 	mappe    map[string]int // map_ids → Entità che la hanno (stessaMappa)
+	// etichette delle Categorie dal vocabolario (GERBILLO_VOCABOLARIO), per i titoli della
+	// Vista per Categoria (#73); senza, il valore.
+	etichette map[string]string
 }
 
 type contestoFoto struct {
@@ -242,6 +254,7 @@ type corpoFoto struct {
 	Modifica                                      string // la scheda nel Backend, per i Moderatori (#58)
 	Contributore                                  *voce
 	Tags                                          []string
+	Categorie                                     []voce // le pagine della Vista per Categoria (#73)
 }
 
 func (b *builder) url(parti ...string) string {
@@ -423,6 +436,9 @@ func (b *builder) tutto() error {
 			return err
 		}
 	}
+	if err := b.vistaCategorie(casa); err != nil {
+		return err
+	}
 	for _, f := range b.c.foto {
 		if err := b.paginaFoto(f, casa); err != nil {
 			return err
@@ -572,6 +588,9 @@ func (b *builder) paginaFoto(f *fotoPubblicata, casa voce) error {
 	if f.Contributore != nil {
 		c.Contributore = &voce{URL: b.url("contributori", percorsoContributore(f.Contributore.ID)), Testo: f.Contributore.Nome}
 	}
+	for _, k := range f.Categories {
+		c.Categorie = append(c.Categorie, voce{URL: b.url(append([]string{"categorie"}, strings.Split(k, "/")...)...), Testo: b.etichettaCategoria(k)})
+	}
 	p := paginaSito{Titolo: b.titolo(f), Corpo: c, Briciole: []voce{casa}}
 	if ctx, ok := b.contesto[f.Pid]; ok {
 		p.Briciole = append(p.Briciole, ctx.su)
@@ -647,6 +666,7 @@ func (b *builder) bussola(perEntita map[string][]*fotoPubblicata, slugs []string
 		Porte: []voce{
 			{URL: b.url("dighe"), Testo: "Tutti i soggetti", N: len(slugs), Sito: "soggetti"},
 			{URL: b.url("contributori"), Testo: "Contributori", N: contributori, Sito: "contributori"},
+			{URL: b.url("categorie"), Testo: "Per categoria", N: len(b.perCategoria()), Sito: "foto"},
 			{URL: b.url("altre"), Testo: "Altre foto", N: senza, Sito: "foto"},
 		},
 	}
@@ -671,6 +691,57 @@ func (b *builder) elencoContributori(ids []string, nomi map[string]string, per m
 	slices.SortFunc(v, func(a, b voce) int { return strings.Compare(strings.ToLower(a.Testo), strings.ToLower(b.Testo)) })
 	corpo := corpoElenco{Sottotitolo: fmt.Sprintf("%d contributori.", len(v)), Gruppi: []gruppo{{Sottogruppi: []sottogruppo{{Voci: v}}}}}
 	return b.scrivi("elenco", paginaSito{Titolo: "Contributori", Corpo: corpo, Briciole: []voce{casa}}, "contributori")
+}
+
+// perCategoria sono le Foto di ogni livello di Categoria (#73): tecnica raccoglie anche
+// tecnica/turbine e tecnica/turbine/pelton. Solo i livelli con almeno una Foto.
+func (b *builder) perCategoria() map[string][]*fotoPubblicata {
+	out := map[string][]*fotoPubblicata{}
+	for _, f := range b.c.foto {
+		visti := map[string]bool{}
+		for _, k := range f.Categories {
+			parti := strings.Split(k, "/")
+			for i := range parti {
+				if p := strings.Join(parti[:i+1], "/"); !visti[p] {
+					visti[p] = true
+					out[p] = append(out[p], f)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// etichettaCategoria è il titolo di un livello: l'etichetta del vocabolario, altrimenti
+// l'ultimo pezzo del valore.
+func (b *builder) etichettaCategoria(k string) string {
+	if e := b.etichette[k]; e != "" {
+		return e
+	}
+	return k[strings.LastIndex(k, "/")+1:]
+}
+
+// vistaCategorie scrive /categorie/ e una griglia per livello. Non è il contesto delle Foto.
+func (b *builder) vistaCategorie(casa voce) error {
+	per := b.perCategoria()
+	categorie := voce{URL: b.url("categorie"), Testo: "Per categoria"}
+	var radici []voce
+	for _, k := range chiaviOrdinate(per) {
+		parti := strings.Split(k, "/")
+		briciole := []voce{casa, categorie}
+		for i := 1; i < len(parti); i++ {
+			sopra := strings.Join(parti[:i], "/")
+			briciole = append(briciole, voce{URL: b.url(append([]string{"categorie"}, parti[:i]...)...), Testo: b.etichettaCategoria(sopra)})
+		}
+		if err := b.griglie(per[k], b.etichettaCategoria(k), "", nil, briciole, nil, nil, append([]string{"categorie"}, parti...)...); err != nil {
+			return err
+		}
+		if len(parti) == 1 {
+			radici = append(radici, voce{URL: b.url("categorie", k), Testo: b.etichettaCategoria(k), Mini: b.mini(per[k][0]), N: len(per[k])})
+		}
+	}
+	corpo := corpoElenco{Sottotitolo: "Le foto per tipo di soggetto: turbine, condotte, opere di presa…", Gruppi: []gruppo{{Sottogruppi: []sottogruppo{{Voci: radici}}}}}
+	return b.scrivi("elenco", paginaSito{Titolo: "Per categoria", Corpo: corpo, Briciole: []voce{casa}}, "categorie")
 }
 
 func (b *builder) elencoAltre(cids []int, altre map[int][]*fotoPubblicata, casa voce) error {
