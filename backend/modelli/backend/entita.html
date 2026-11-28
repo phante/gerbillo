@@ -17,6 +17,11 @@
     <button class="pulsante">Crea</button>
   </form>
 </details>
+{{with .Superflui}}<div class="riquadro">
+  <p class="ma0 mb2">Il sito ha ormai queste pagine con lo stesso Slug: i file della Gallery non servono più.</p>
+  <form method="post" action="entita/">{{range .}}<p class="mv1"><code>{{.}}</code>
+    <button class="pulsante pulsante-secondario ml2" name="togli" value="{{.}}">Togli il file</button></p>{{end}}</form>
+</div>{{end}}
 <p class="mt3"><b>{{len .Righe}}</b> Entità</p>
 <ul class="lista-entita">{{range .Righe}}
   <li class="riquadro"><a class="link blue b" href="entita/{{.Slug}}">{{.Nome}}</a>
@@ -48,6 +53,12 @@
   <div class="flex gap2"><button class="pulsante">Salva</button>
     <button class="pulsante pulsante-secondario" name="azione" value="ricalcola">Ricalcola dal punto</button></div>
 </form>
+{{with .ProposteSito}}<div class="riquadro mt3">
+  <p class="ma0 mb2"><b>Sul sito c'è una pagina con un nome simile.</b> «Collega» dà alle Foto lo Slug del sito, con un commit solo, e quello di adesso diventa un Alias.</p>
+  {{range .}}<form method="post" class="mv1"><input type="hidden" name="con" value="{{.Slug}}">
+    <span>{{.Nome}}{{if .Aree}} · {{.Aree}}{{end}} · <code>{{.Slug}}</code></span>
+    <button class="pulsante ml2" name="azione" value="collega">Collega</button></form>{{end}}
+</div>{{end}}
 <details class="riquadro mt3">
   <summary class="b pointer">Rinomina o unisci</summary>
   <form class="modulo mt2" method="post">

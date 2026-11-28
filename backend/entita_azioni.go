@@ -135,6 +135,9 @@ func (r *redazione) azioneEntita(w http.ResponseWriter, req *http.Request, slug 
 	var err error
 	dove := slug
 	switch req.PostFormValue("azione") {
+	case "collega":
+		a := req.PostFormValue("con")
+		err, dove = r.collega(slug, a, utenteDi(req)), a
 	case "unisci":
 		tolta := req.PostFormValue("con")
 		if tolta == slug || !slugValido(tolta) {
