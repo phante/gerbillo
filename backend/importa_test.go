@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -62,10 +63,31 @@ func TestDatazioneExif(t *testing.T) {
 	}
 }
 
+// improntaFinta dà un'impronta riconoscibile, e un errore per i file che si chiamano «manca».
+func improntaFinta(p string) (string, error) {
+	if strings.HasSuffix(p, "manca.jpg") {
+		return "", errors.New("HTTP 404")
+	}
+	return "impronta-di-" + p, nil
+}
+
+// #139: un file che non si legge va nel rapporto, e la Foto non ha la voce original.
+func TestConvertiSenzaOriginale(t *testing.T) {
+	d := &datiCoppermine{
+		foto:  []rigaFoto{{pid: 1, aid: 3, filepath: []byte("userpics/1/"), filename: []byte("manca.jpg")}},
+		album: albumCoppermine{Album: map[int]albumYAML{3: {}}},
+	}
+	foto, rap := converti(d, improntaFinta)
+	if strings.Contains(string(foto[0].file), "original") || len(rap.senzaOriginale) != 1 ||
+		rap.senzaOriginale[0] != "1 userpics/1/manca.jpg: HTTP 404" {
+		t.Errorf("rapporto %v\n%s", rap.senzaOriginale, foto[0].file)
+	}
+}
+
 func TestConverti(t *testing.T) {
 	d := &datiCoppermine{
 		foto: []rigaFoto{
-			{pid: 1, aid: 3, owner: 25, ctime: 1167214711, larghezza: 800, altezza: 600,
+			{pid: 1, aid: 3, owner: 25, ctime: 1167214711, width: 800, height: 600,
 				filepath: []byte("userpics/10025/"), filename: []byte("a.JPG"),
 				titolo: []byte("Citt\xe0"), user1: []byte("Mario Rossi")},
 			{pid: 2, owner: 0, filename: []byte("b.zip")},
@@ -83,9 +105,8 @@ func TestConverti(t *testing.T) {
 		riservati: map[int]int{390: 102},
 		album:     albumCoppermine{Album: map[int]albumYAML{0: {}, 3: {}, 390: {}}},
 	}
-	foto, rap := converti(d)
-	atteso := `altezza: 600
-authors:
+	foto, rap := converti(d, improntaFinta)
+	atteso := `authors:
     - Mario Rossi
 contributore:
     id: 25
@@ -93,14 +114,17 @@ contributore:
 coppermine:
     aid: 3
     data_exif: 2005:06:03 11:31:56
-    filename: a.JPG
-    filepath: userpics/10025/
 datazione: "2005-06-03"
 date: "2006-12-27T11:18:31+01:00"
 formato: immagine
-larghezza: 800
+height: 600
+original:
+    - path: userpics/10025/a.JPG
+      sha256: impronta-di-userpics/10025/a.JPG
+      store: coppermine
 pid: 1
 title: Città
+width: 800
 `
 	if got := string(foto[0].file); got != atteso {
 		t.Errorf("YAML:\n%s\natteso:\n%s", got, atteso)
@@ -152,7 +176,7 @@ func TestFotoOrfanaRiservata(t *testing.T) {
 		foto:  []rigaFoto{{pid: 1, aid: 3, filename: []byte("a.jpg")}, {pid: 2, aid: 77, filename: []byte("b.jpg")}},
 		album: albumCoppermine{Album: map[int]albumYAML{3: {}}},
 	}
-	foto, rap := converti(d)
+	foto, rap := converti(d, improntaFinta)
 	if strings.Contains(string(foto[0].file), "riservata") {
 		t.Errorf("album pubblico diventato riservato:\n%s", foto[0].file)
 	}

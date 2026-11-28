@@ -14,14 +14,11 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
-	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -44,19 +41,18 @@ var varianti = []variante{
 	{"schermo", 1600, 80}, // visualizzatore
 }
 
-// configVarianti viene dall'ambiente (#131): GERBILLO_CONTENUTI, GERBILLO_STORE_COPPERMINE (la
-// cartella albums/ di Coppermine, oppure il suo URL pubblico) e GERBILLO_VARIANTI (la cartella
-// servita come /gallery/f/).
+// configVarianti viene dall'ambiente (#131): GERBILLO_CONTENUTI, gli store degli Originali
+// (storeDaAmbiente, ADR 0021) e GERBILLO_VARIANTI (la cartella servita come /gallery/f/).
 type configVarianti struct {
 	Contenuti string
-	Originali string
+	Store     storeOriginali
 	Varianti  string
 }
 
 type fotoOriginale struct {
-	pid                string
-	formato            formato
-	filepath, filename string
+	pid      string
+	formato  formato
+	original []voceOriginale
 }
 
 func generaVarianti(args []string) error {
@@ -65,7 +61,8 @@ func generaVarianti(args []string) error {
 	lavori := fs.Int("j", 1, "Foto in parallelo")
 	fs.Parse(args)
 	var a ambiente
-	c := configVarianti{a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_STORE_COPPERMINE"), a.serve("GERBILLO_VARIANTI")}
+	c := configVarianti{a.serve("GERBILLO_CONTENUTI"), storeDaAmbiente(), a.serve("GERBILLO_VARIANTI")}
+	a.serve("GERBILLO_STORE_COPPERMINE") // oggi l'unico store: senza, nessuna Foto si legge
 	if err := a.errore(); err != nil {
 		return err
 	}
@@ -90,10 +87,15 @@ func generaVarianti(args []string) error {
 		byteVar    = make([]atomic.Int64, len(varianti))
 		tempo      atomic.Int64 // nanosecondi di decodifica + codifica, sommati sui lavori
 		errori     []string
-		coda       = make(chan fotoOriginale)
-		wg         sync.WaitGroup
-		inizio     = time.Now()
-		client     = &http.Client{Timeout: time.Minute}
+		segnala    = func(f fotoOriginale, msg string) {
+			mu.Lock()
+			errori = append(errori, f.pid+" "+msg)
+			mu.Unlock()
+		}
+		coda   = make(chan fotoOriginale)
+		wg     sync.WaitGroup
+		inizio = time.Now()
+		client = &http.Client{Timeout: time.Minute}
 	)
 	for range max(*lavori, 1) {
 		wg.Add(1)
@@ -103,10 +105,8 @@ func generaVarianti(args []string) error {
 				dir := filepath.Join(c.Varianti, f.pid)
 				if f.formato == formatoPDF {
 					// La Variante documento è il file stesso, pubblico (#90).
-					if err := copiaDocumento(client, c.Originali, dir, f); err != nil {
-						mu.Lock()
-						errori = append(errori, fmt.Sprintf("%s %s%s: %v", f.pid, f.filepath, f.filename, err))
-						mu.Unlock()
+					if err := copiaDocumento(client, c.Store, dir, f, segnala); err != nil {
+						segnala(f, err.Error())
 					}
 					altri.Add(1)
 					continue
@@ -119,7 +119,7 @@ func generaVarianti(args []string) error {
 					gia.Add(1)
 					continue
 				}
-				b, err := leggiOriginale(client, c.Originali, f)
+				b, err := leggiOriginale(client, c.Store, f, segnala)
 				if err == nil {
 					t := time.Now()
 					var dim []int
@@ -130,9 +130,7 @@ func generaVarianti(args []string) error {
 					}
 				}
 				if err != nil {
-					mu.Lock()
-					errori = append(errori, fmt.Sprintf("%s %s%s: %v", f.pid, f.filepath, f.filename, err))
-					mu.Unlock()
+					segnala(f, err.Error())
 					continue
 				}
 				byteOrig.Add(int64(len(b)))
@@ -168,12 +166,12 @@ func generaVarianti(args []string) error {
 }
 
 // copiaDocumento scrive la Variante documento di f, se manca.
-func copiaDocumento(client *http.Client, originali, dir string, f fotoOriginale) error {
+func copiaDocumento(client *http.Client, s storeOriginali, dir string, f fotoOriginale, segnala func(fotoOriginale, string)) error {
 	p := filepath.Join(dir, nomeDocumento(f.formato))
 	if _, err := os.Stat(p); err == nil {
 		return nil
 	}
-	b, err := leggiOriginale(client, originali, f)
+	b, err := leggiOriginale(client, s, f, segnala)
 	if err != nil {
 		return err
 	}
@@ -199,28 +197,22 @@ func leggiFotoImportate(dir string) ([]fotoOriginale, error) {
 	}
 	out := make([]fotoOriginale, 0, len(c.foto))
 	for _, f := range c.foto {
-		out = append(out, fotoOriginale{f.Pid, f.Formato, f.Coppermine.Filepath, f.Coppermine.Filename})
+		out = append(out, fotoOriginale{f.Pid, f.Formato, f.Original})
 	}
 	return out, nil
 }
 
-func leggiOriginale(client *http.Client, base string, f fotoOriginale) ([]byte, error) {
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		return os.ReadFile(filepath.Join(base, f.filepath, f.filename))
+// leggiOriginale legge l'Originale dalla prima voce di original che risponde e ha l'impronta
+// giusta (ADR 0021). Le voci scartate vanno fra gli errori anche quando una successiva va bene.
+// La usa anche la rigenerazione dal Backend (#138).
+func leggiOriginale(client *http.Client, s storeOriginali, f fotoOriginale, segnala func(fotoOriginale, string)) ([]byte, error) {
+	b, scartate, err := s.originale(client, f.original)
+	if err == nil {
+		for _, x := range scartate {
+			segnala(f, "voce scartata: "+x)
+		}
 	}
-	var parti []string
-	for _, s := range strings.Split(strings.Trim(f.filepath, "/")+"/"+f.filename, "/") {
-		parti = append(parti, url.PathEscape(s))
-	}
-	r, err := client.Get(strings.TrimSuffix(base, "/") + "/" + strings.Join(parti, "/"))
-	if err != nil {
-		return nil, err
-	}
-	defer r.Body.Close()
-	if r.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP %d", r.StatusCode)
-	}
-	return io.ReadAll(r.Body)
+	return b, err
 }
 
 // scriviVarianti decodifica l'Originale, lo raddrizza secondo l'EXIF e scrive le

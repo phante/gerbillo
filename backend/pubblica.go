@@ -34,13 +34,14 @@ type fotoPubblicata struct {
 		ID   int
 		Nome string
 	}
-	Formato    formato
-	Larghezza  int
-	Altezza    int
+	Formato formato
+	Width   int
+	Height  int
+	// Original: una voce per ogni copia dell'Originale, da leggere dall'alto (ADR 0021). Non si
+	// pubblica: la Gallery ne ricava solo i link ad albums/ fino allo Switch.
+	Original   []voceOriginale
 	Coppermine struct {
 		Aid      int
-		Filepath string
-		Filename string
 		Keywords string
 		Luogo    string
 		Data     string

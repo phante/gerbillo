@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,12 +91,12 @@ func tunnel(host, remoto string) (string, func(), error) {
 // rigaFoto contiene i byte grezzi delle colonne ammesse di cpg1410_pictures.
 // Mai IP né guest_token: le colonne lette sono solo queste.
 type rigaFoto struct {
-	pid, aid, larghezza, altezza, owner int
-	ctime                               int64
-	approved                            string
-	filepath, filename                  []byte
-	titolo, descrizione, keywords       []byte
-	user1, user2, user3                 []byte
+	pid, aid, width, height, owner int
+	ctime                          int64
+	approved                       string
+	filepath, filename             []byte
+	titolo, descrizione, keywords  []byte
+	user1, user2, user3            []byte
 }
 
 type datiCoppermine struct {
@@ -135,7 +136,7 @@ func leggiCoppermine(db *sql.DB, gallery, forum string) (*datiCoppermine, error)
 	}
 	for r.Next() {
 		var f rigaFoto
-		if err := r.Scan(&f.pid, &f.aid, &f.larghezza, &f.altezza, &f.owner, &f.ctime, &f.approved,
+		if err := r.Scan(&f.pid, &f.aid, &f.width, &f.height, &f.owner, &f.ctime, &f.approved,
 			&f.filepath, &f.filename, &f.titolo, &f.descrizione, &f.keywords,
 			&f.user1, &f.user2, &f.user3); err != nil {
 			return nil, err
@@ -269,6 +270,7 @@ type rapporto struct {
 	residui         []string                  // righe di tabella: candidate senza regola
 	scansioni       []string                  // righe di tabella, da controllare
 	spariti         []int
+	senzaOriginale  []string // "pid percorso: errore": file in albums/ che manca o non si legge (#139)
 	scritte         int
 	mappature       *rapportoMappature // solo con importa -indice
 }
@@ -283,7 +285,9 @@ func formatoDi(nome string) formato {
 	return formatoAltro
 }
 
-func converti(d *datiCoppermine) ([]fotoYAML, *rapporto) {
+// converti traduce le righe di Coppermine nei YAML delle Foto. impronta dà lo sha256 del file
+// in albums/ (#139): un file che manca o non si legge va nel rapporto, e la Foto non ha la voce.
+func converti(d *datiCoppermine, impronta func(percorso string) (string, error)) ([]fotoYAML, *rapporto) {
 	rap := &rapporto{totale: len(d.foto), formati: map[formato]int{}, cancellati: map[int]int{}, autori: map[string]int{},
 		candidate: map[string]map[string]int{}}
 	var out []fotoYAML
@@ -305,10 +309,10 @@ func converti(d *datiCoppermine) ([]fotoYAML, *rapporto) {
 		}
 		// Le mappe di yaml.v3 escono con le chiavi ordinate: output deterministico.
 		y := map[string]any{
-			"pid":       f.pid,
-			"date":      time.Unix(f.ctime, 0).In(roma).Format(time.RFC3339),
-			"larghezza": f.larghezza,
-			"altezza":   f.altezza,
+			"pid":    f.pid,
+			"date":   time.Unix(f.ctime, 0).In(roma).Format(time.RFC3339),
+			"width":  f.width,
+			"height": f.height,
 		}
 		// Niente hits: cambia a ogni visita e sporcherebbe il diff di ogni Importazione.
 		cpg := map[string]any{"aid": f.aid}
@@ -326,8 +330,14 @@ func converti(d *datiCoppermine) ([]fotoYAML, *rapporto) {
 			rap.autori[autore]++
 		}
 		nome := testo("filename", f.filename)
-		metti(cpg, "filepath", testo("filepath", f.filepath))
-		metti(cpg, "filename", nome)
+		// Una sola voce coppermine, con filepath + filename e l'impronta del file (ADR 0021).
+		if percorso := testo("filepath", f.filepath) + nome; nome != "" {
+			if h, err := impronta(percorso); err != nil {
+				rap.senzaOriginale = append(rap.senzaOriginale, fmt.Sprintf("%d %s: %v", f.pid, percorso, err))
+			} else {
+				y["original"] = []map[string]any{{"store": storeCoppermine, "path": percorso, "sha256": h}}
+			}
+		}
 		metti(cpg, "keywords", testo("keywords", f.keywords))
 		metti(cpg, "luogo", testo("user2", f.user2))
 		user3 := testo("user3", f.user3)
@@ -434,4 +444,33 @@ func registra(dir, percorso, msg, autore string) error {
 // cella rende un testo libero sicuro dentro una tabella Markdown.
 func cella(s string) string {
 	return strings.NewReplacer("|", "\\|", "\n", " ").Replace(s)
+}
+
+// nuovaImpronta dà lo sha256 di un file di albums/ (#139). Con un file di impronte (GERBILLO_IMPRONTE,
+// righe «percorso<TAB>sha256», solo per i dati di test) prima guarda lì, per non scaricare migliaia
+// di Originali a ogni build dell'anteprima; altrimenti legge il file dallo store coppermine.
+func nuovaImpronta(s storeOriginali, fileImpronte string) (func(string) (string, error), error) {
+	note := map[string]string{}
+	if fileImpronte != "" {
+		b, err := os.ReadFile(fileImpronte)
+		if err != nil {
+			return nil, err
+		}
+		for _, riga := range strings.Split(string(b), "\n") {
+			if p, h, ok := strings.Cut(riga, "\t"); ok && !strings.HasPrefix(riga, "#") {
+				note[p] = h
+			}
+		}
+	}
+	client := &http.Client{Timeout: time.Minute}
+	return func(p string) (string, error) {
+		if h, ok := note[p]; ok {
+			return h, nil
+		}
+		b, err := s.leggi(client, voceOriginale{Store: storeCoppermine, Path: p})
+		if err != nil {
+			return "", err
+		}
+		return impronta(b), nil
+	}, nil
 }
