@@ -99,13 +99,16 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: go vet
         working-directory: backend
-        run: go vet ./...
+        # Con e senza il codice di Migrazione (ADR 0020, #132).
+        run: go vet ./... && go vet -tags migrazione ./...
       - name: staticcheck
         working-directory: backend
-        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./... # la stessa versione di mise.toml
+        run: | # la stessa versione di mise.toml
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags migrazione ./...
       - name: go test
         working-directory: backend
-        run: go test -race ./...
+        run: go test -race ./... && go test -race -tags migrazione ./...
       - name: test del bridge phpBB
         run: php ext/gerbillo/bridge/tests/utente_test.php
       # Gli stessi dati dell'anteprima, in dist/ e seme/, per il Backend dei test.

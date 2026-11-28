@@ -13,7 +13,7 @@ striscia=${2:-anteprima locale}
 lavoro=$(mktemp -d)
 trap 'rm -rf "$lavoro"' EXIT
 
-(cd backend && CGO_ENABLED=0 go build -tags nodynamic -o "$lavoro/gerbillo" .)
+(cd backend && CGO_ENABLED=0 go build -tags nodynamic,migrazione -o "$lavoro/gerbillo" .)
 cat > "$lavoro/gerbillo.toml" <<EOF
 contenuti = "$lavoro/contenuti"
 [mysql]

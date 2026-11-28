@@ -46,6 +46,9 @@ Dalla cartella `backend/`:
 
 ```bash
 go vet ./... && mise exec -- staticcheck ./... && go test ./...
+go vet -tags migrazione ./... && mise exec -- staticcheck -tags migrazione ./... && go test -tags migrazione ./...
 ```
+
+Il comando `importa` esiste solo con `-tags migrazione` (ADR 0020): sul Mac e nell'anteprima si compila con il tag, l'immagine di produzione senza.
 
 `mise.toml` fissa le versioni di Go e di `staticcheck`; la prima volta serve `mise trust`. La CI esegue gli stessi tre comandi nel job `test`.
