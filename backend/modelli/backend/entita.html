@@ -81,8 +81,9 @@
      corregge qui; le Foto si scelgono una per una. */}}
 {{define "da-album"}}{{template "testa" .}}
 {{with .Corpo}}{{$s := .Sezioni}}
-<form class="modulo" method="post" action="entita/da-album?{{.Query}}">
-{{range .Album}}<fieldset class="riquadro">
+<form class="modulo" method="post" action="entita/da-album">
+{{range .Album}}<input type="hidden" name="a" value="{{.Aid}}">
+<fieldset class="riquadro">
   <legend class="b">Album {{.Aid}}: {{.Titolo}}</legend>
   <div class="campo"><label for="nome.{{.Aid}}">Nome</label><input id="nome.{{.Aid}}" name="nome.{{.Aid}}" value="{{.Nome}}" required></div>
   <div class="campo"><label for="sezione.{{.Aid}}">Tipo</label><select id="sezione.{{.Aid}}" name="sezione.{{.Aid}}">{{$q := .Sezione}}

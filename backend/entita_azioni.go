@@ -239,7 +239,8 @@ func (r *redazione) proposteAlbum(aids []int) ([]propostaAlbum, error) {
 
 // daAlbum risponde a /admin/entita/da-album?a=…: in GET l'anteprima, in POST la creazione.
 func (r *redazione) daAlbum(w http.ResponseWriter, req *http.Request) {
-	q := req.URL.Query()
+	req.ParseForm() // gli album arrivano nella query (GET) o nei campi nascosti del modulo (POST)
+	q := req.Form
 	var aids []int
 	for _, a := range q["a"] {
 		if n, err := strconv.Atoi(a); err == nil {
