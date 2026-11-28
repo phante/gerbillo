@@ -332,7 +332,7 @@ func TestSalvaDatazione(t *testing.T) {
 // #52: le Categorie si scelgono dal vocabolario; fuori dal vocabolario non si salvano.
 func TestSalvaCategorie(t *testing.T) {
 	r := redazioneProva(t)
-	r.usaVocabolario(vocabolario{Categories: []string{"documenti", "tecnica/turbine/pelton"},
+	r.usaVocabolario(vocabolario{Categories: []string{"documenti", "tecnica/turbine/pelton"}, Etichette: map[string]string{"tecnica/turbine/pelton": "turbina Pelton"},
 		TagsInterni: []tagInterno{{Nome: "da-collegare", Descrizione: "manca lo Slug"}}})
 	admin := &utente{ID: "forum:2", Nome: "admin"}
 	m := moduloDi(t, r, "4")
@@ -354,7 +354,7 @@ func TestSalvaCategorie(t *testing.T) {
 	w := httptest.NewRecorder()
 	h(w, req)
 	b := w.Body.String()
-	for _, atteso := range []string{"Salvato: categories", `<optgroup label="tecnica">`, `<option value="tecnica/turbine/pelton" selected>turbine › pelton</option>`,
+	for _, atteso := range []string{"Salvato: categories", `<optgroup label="tecnica">`, `<option value="tecnica/turbine/pelton" selected>turbina Pelton</option>`,
 		`<span class="tag-interno">da-collegare</span> manca lo Slug`} {
 		if !strings.Contains(b, atteso) {
 			t.Errorf("scheda senza %q", atteso)

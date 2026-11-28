@@ -99,6 +99,8 @@ func (r *redazione) paginaEntita(w http.ResponseWriter, req *http.Request) {
 		r.elencoEntita(w, req)
 	case resto == "nuova" && req.Method == http.MethodPost:
 		r.creaEntita(w, req)
+	case resto == "simili":
+		r.simili(w, req)
 	case slugValido(resto):
 		r.schedaEntita(w, req, resto)
 	default:
@@ -249,6 +251,11 @@ func (r *redazione) creaEntita(w http.ResponseWriter, req *http.Request) {
 	}
 	if err := r.scriviEntita(slug, f, "entità "+slug+": creata\n\nCreata dal Backend (#62).", utenteDi(req)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	// «Non è nell'elenco» nella scheda della Foto (#63): l'opzione per i chip, senza lasciare la scheda.
+	if strings.Contains(req.Header.Get("Accept"), "application/json") {
+		entitaCreataJSON(w, r.vociNote(), slug, nome)
 		return
 	}
 	rimanda(w, "../entita/"+slug) // relativo a /admin/entita/nuova

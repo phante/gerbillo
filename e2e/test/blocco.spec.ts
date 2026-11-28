@@ -24,7 +24,7 @@ test('modifica in blocco di Foto scelte su più pagine', async ({ page }) => {
   await page.locator('#togli-tags-ts-control').fill('da-coll');
   await page.locator('.ts-dropdown .option', { hasText: 'da-collegare' }).first().click();
   await page.locator('#aggiungi-slug-ts-control').fill('vajont');
-  await page.locator('.ts-dropdown .option', { hasText: 'dighe/vajont' }).first().click();
+  await page.locator('.ts-dropdown .option', { hasText: 'Vajont · diga' }).first().click();
   await page.getByLabel('Cosa fare').nth(1).selectOption('imposta'); // Fonte
   await page.locator('#valore-fonte').fill('Archivio in blocco');
   await page.getByRole('button', { name: 'Anteprima' }).click();

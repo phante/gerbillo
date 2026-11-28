@@ -30,8 +30,17 @@ const daCollegare = "da-collegare"
 // vocabolario è dati/vocabolario.yaml: i valori ammessi di categories e i tag interni,
 // che il build non mostra e che vanno azzerati prima dello Switch (#1).
 type vocabolario struct {
-	Categories  []string     `yaml:"categories"`
-	TagsInterni []tagInterno `yaml:"tags_interni"`
+	Categories  []string          `yaml:"-"` // i valori, nell'ordine del file
+	Etichette   map[string]string `yaml:"-"` // valore → etichetta (#63)
+	TagsInterni []tagInterno      `yaml:"tags_interni"`
+}
+
+// etichetta è come il Backend mostra una Categoria; senza, il valore.
+func (v *vocabolario) etichetta(c string) string {
+	if e := v.Etichette[c]; e != "" {
+		return e
+	}
+	return c
 }
 
 type tagInterno struct {
@@ -46,8 +55,22 @@ func leggiVocabolario(p string) (vocabolario, error) {
 	if err != nil {
 		return voc, err
 	}
+	var grezzo struct {
+		Categories []struct{ Valore, Etichetta string } `yaml:"categories"`
+	}
 	if err := yaml.Unmarshal(b, &voc); err != nil {
 		return voc, fmt.Errorf("%s: %w", p, err)
+	}
+	if err := yaml.Unmarshal(b, &grezzo); err != nil {
+		return voc, fmt.Errorf("%s: categories: %w", p, err)
+	}
+	voc.Etichette = map[string]string{}
+	for _, c := range grezzo.Categories {
+		if c.Valore == "" {
+			return voc, fmt.Errorf("%s: una Categoria senza valore", p)
+		}
+		voc.Categories = append(voc.Categories, c.Valore)
+		voc.Etichette[c.Valore] = c.Etichetta
 	}
 	return voc, nil
 }

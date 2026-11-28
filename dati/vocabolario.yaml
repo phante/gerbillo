@@ -1,28 +1,29 @@
 # Vocabolario controllato del Livello di arricchimento (#1, ADR 0013).
 # gerbillo importa -vocabolario rifiuta le categories di mappature.yaml che non sono qui, e il Backend
 # quelle delle Foto (#52). Si modifica solo qui, con un commit. I valori sono della gallery:
-# dove il sito ha un valore equivalente si usa quello, ma la gallery non lo aspetta.
+# dove il sito ha un valore equivalente si usa quello, ma la gallery non lo aspetta. L'etichetta è come
+# il Backend mostra la Categoria (#63); nei YAML delle Foto si scrive il valore.
 categories:
-    - documenti
-    - eventi/fiera
-    - eventi/presentazione
-    - eventi/visita
-    - off-topic
-    - off-topic/divertenti
-    - off-topic/ritocchi
-    - opere-idrauliche/acquedotto
-    - opere-idrauliche/canale
-    - opere-idrauliche/condotta
-    - opere-idrauliche/idrovora
-    - opere-idrauliche/opifici
-    - opere-idrauliche/presa
-    - opere-idrauliche/traversa
-    - tecnica/elettrica
-    - tecnica/idraulica
-    - tecnica/meccanica
-    - tecnica/turbine/francis
-    - tecnica/turbine/kaplan
-    - tecnica/turbine/pelton
+    - {valore: documenti, etichetta: documenti}
+    - {valore: eventi/fiera, etichetta: fiera}
+    - {valore: eventi/presentazione, etichetta: presentazione}
+    - {valore: eventi/visita, etichetta: visita}
+    - {valore: off-topic, etichetta: fuori tema}
+    - {valore: off-topic/divertenti, etichetta: foto divertenti}
+    - {valore: off-topic/ritocchi, etichetta: fotoritocchi}
+    - {valore: opere-idrauliche/acquedotto, etichetta: acquedotto}
+    - {valore: opere-idrauliche/canale, etichetta: canale}
+    - {valore: opere-idrauliche/condotta, etichetta: condotta forzata}
+    - {valore: opere-idrauliche/idrovora, etichetta: idrovora}
+    - {valore: opere-idrauliche/opifici, etichetta: opificio}
+    - {valore: opere-idrauliche/presa, etichetta: opera di presa}
+    - {valore: opere-idrauliche/traversa, etichetta: traversa}
+    - {valore: tecnica/elettrica, etichetta: parte elettrica}
+    - {valore: tecnica/idraulica, etichetta: parte idraulica}
+    - {valore: tecnica/meccanica, etichetta: parte meccanica}
+    - {valore: tecnica/turbine/francis, etichetta: turbina Francis}
+    - {valore: tecnica/turbine/kaplan, etichetta: turbina Kaplan}
+    - {valore: tecnica/turbine/pelton, etichetta: turbina Pelton}
 # Segnali di lavoro editoriale: il build non li mostra mai e allo Switch non devono restare Foto che li hanno.
 # La descrizione è l'aiuto che il Backend mostra accanto al tag (#52); l'etichetta è il suo nome nei filtri «Da sistemare».
 tags_interni:

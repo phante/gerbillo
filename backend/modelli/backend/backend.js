@@ -201,3 +201,31 @@ document.addEventListener("alpine:init", function () {
 window.addEventListener("pageshow", function (e) {
   if (e.persisted) document.querySelectorAll(".filtri-modulo [disabled]").forEach(function (x) { x.disabled = false; });
 });
+
+// «Cosa ritrae?» (#63): un'Entità vicina o simile si aggiunge ai chip con un tocco; «Crea e
+// collega» la crea nel Backend e la aggiunge, senza lasciare la scheda. Si salva con «Salva».
+(function () {
+  function aggiungi(o) {
+    var ts = document.getElementById("slug") && document.getElementById("slug").tomselect;
+    if (!ts) return;
+    ts.addOption(o);
+    ts.addItem(o.value);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-aggiungi]");
+    if (b) { aggiungi(JSON.parse(b.dataset.aggiungi)); b.remove(); return; }
+    var c = e.target.closest("[data-crea]");
+    if (!c) return;
+    var box = c.closest("[data-crea-entita]"), esito = box.querySelector(".esito-crea");
+    var nome = box.querySelector("[name=nome]").value.trim();
+    if (!nome) { esito.textContent = "Scrivi il nome."; return; }
+    var dati = new URLSearchParams({ sezione: box.querySelector("select").value, nome: nome,
+      "geolocation.coords": box.querySelector("[name=punto]").value });
+    c.disabled = true;
+    fetch("entita/nuova", { method: "POST", body: dati, headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (o) { aggiungi(o); esito.textContent = "Creata: ora salva la Foto."; box.closest("details").open = false; })
+      .catch(function (err) { esito.textContent = "Non creata: " + err.message; })
+      .finally(function () { c.disabled = false; });
+  });
+})();

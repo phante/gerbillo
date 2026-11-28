@@ -19,7 +19,7 @@ func TestSuggerimenti(t *testing.T) {
 		}
 		return s
 	}
-	if s := chiedi("/admin/suggerimenti/slug?q=vaj"); len(s) != 1 || s[0] != (suggerimento{Value: "dighe/vajont", Text: "Vajont · dighe/vajont"}) {
+	if s := chiedi("/admin/suggerimenti/slug?q=vaj"); len(s) != 1 || s[0] != (suggerimento{Value: "dighe/vajont", Text: "Vajont · diga · Friuli-Venezia Giulia"}) {
 		t.Errorf("slug: %+v", s)
 	}
 	if s := chiedi("/admin/suggerimenti/tags?q=da-"); len(s) < 2 || !s[0].Interno {
