@@ -683,7 +683,7 @@ func unisci(v []int) string {
 // autore ("Nome <email>") è chi ha fatto la modifica; il committer è sempre gerbillo.
 func registra(dir, percorso, msg, autore string) error {
 	git := func(a ...string) *exec.Cmd {
-		c := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=gerbillo", "-c", "user.email=gerbillo@localhost"}, a...)...)
+		c := comandoGit(dir, a...)
 		c.Stderr = os.Stderr
 		return c
 	}
