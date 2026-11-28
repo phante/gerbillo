@@ -23,9 +23,9 @@ for p in (radice / "seme" / "importazione" / "foto").glob("*.yaml"):
     for riga in p.read_text(encoding="utf-8").splitlines():
         s = riga.strip()
         if s.startswith("filepath:"):
-            fp = s.split(":", 1)[1].strip().strip('"')
+            fp = s.split(":", 1)[1].strip().strip('"').strip("'")
         elif s.startswith("filename:"):
-            fn = s.split(":", 1)[1].strip().strip('"')
+            fn = s.split(":", 1)[1].strip().strip('"').strip("'")
     if fp is not None and fn:
         percorsi.add(fp + fn)
 
