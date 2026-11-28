@@ -122,6 +122,13 @@ func serve() error {
 			log.Printf("modifica delle Foto non disponibile: %v", err)
 		}
 	}
+	// Con GERBILLO_MYSQL_* il Backend sincronizza le Foto nuove da Coppermine (#133).
+	var a ambiente
+	if s, ogni := sincronizzazioneDaAmbiente(&a, red); a.errore() != nil {
+		return a.errore()
+	} else if s != nil {
+		go s.gira(ogni)
+	}
 	mux := http.NewServeMux()
 	// Nell'anteprima la Gallery pubblica generata in CI sta nell'immagine (ADR 0011, 0012);
 	// quella rigenerata dopo una modifica (#43) ha i soli file cambiati, e vince.

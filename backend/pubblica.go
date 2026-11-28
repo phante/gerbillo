@@ -58,7 +58,8 @@ type geolocFoto struct {
 
 // tagInterni sono promemoria di lavoro, mai mostrati nella Gallery pubblica.
 // Gli stessi di tags_interni in dati/vocabolario.yaml (TestVocabolarioDelRepo).
-var tagInterni = map[string]bool{daClassificare: true, "da-collegare": true, "da-separare": true}
+var tagInterni = map[string]bool{daClassificare: true, "da-collegare": true, "da-separare": true,
+	tagFileCambiato: true, tagToltaDaCoppermine: true}
 
 type contenuti struct {
 	foto   []*fotoPubblicata
