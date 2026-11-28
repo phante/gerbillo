@@ -186,6 +186,7 @@ document.addEventListener("click",function(e){
     <button type="button" id="copia" class="f6 b ttu tracked br2 ph3 pv2 bn pointer white bg-dark-gray dim" data-bbcode="{{.BBCode}}"><span class="svg-inline mr2" aria-hidden="true">{{icona "forum"}}</span><span id="copia-testo">Copia per il forum</span></button>
     {{/* Solo per i Moderatori, che il Backend segna con un cookie non segreto (#58). */}}
     <a id="modifica" class="f6 b ttu tracked br2 ph3 pv2 ml2 link black-80 bg-yellow dim" href="{{.Modifica}}" hidden>Modifica</a>
+    <a class="f6 link black-70 underline ml2" href="{{.Correzione}}" rel="nofollow">Segnala una correzione</a>
   </p>
 </div>
 {{end}}

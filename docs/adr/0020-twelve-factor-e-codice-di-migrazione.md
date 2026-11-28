@@ -34,6 +34,7 @@ I percorsi sul server seguono lo standard Linux (FHS), una cartella per istanza,
 | Repository dei contenuti | `/var/lib/gerbillo/<istanza>/contents` | è il database: backup |
 | Originali locali (store `gerbillo`, ADR 0021) | `/var/lib/gerbillo/<istanza>/originals` | fino alla conferma remota sono l'unica copia |
 | Utenti: Gruppi e anagrafica degli esterni (ADR 0022) | `/var/lib/gerbillo/<istanza>/users` | dati personali e permessi: backup |
+| Stato di lavoro: le Correzioni in coda (ADR 0016, #45) | `/var/lib/gerbillo/<istanza>/state` | il lavoro degli utenti non ancora approvato: backup |
 | Varianti, servite da nginx | `/var/lib/gerbillo/<istanza>/media` | si rigenerano, in ore |
 | Cache (esiti delle verifiche, analisi) | `/var/cache/gerbillo/<istanza>` | si ricostruisce da sola |
 

@@ -1,0 +1,47 @@
+{{/* «Segnala una correzione» (#45): i campi della Foto con i valori pubblicati. Chi salta la
+     coda salva subito; gli altri mandano una Correzione che guarda un Moderatore. */}}
+{{define "correzione"}}{{template "testa" .}}
+{{with .Corpo}}
+<p class="nota mt0"><a class="link blue" href="../f/{{.Pid}}/">{{.Titolo}}</a></p>
+{{if .Errore}}<p class="esito errore" role="alert">{{.Errore}}</p>{{end}}
+{{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>{{end}}
+<form class="modulo" method="post" action="correzioni/nuova?pid={{.Pid}}">
+  <p class="nota">{{if .Diretta}}Puoi modificare questa Foto direttamente: salvando, cambia dopo il build.{{else}}Cambia solo quello che va corretto: un Moderatore approva o rifiuta campo per campo.{{end}}</p>
+  {{range .Voci}}<div class="campo">
+    <label for="{{.Chiave}}">{{.Etichetta}}</label>
+    {{if .Gruppi}}{{template "campo-categorie" .}}
+    {{else if .Chip}}{{template "campo-chip" .}}
+    {{else if .Righe}}<textarea id="{{.Chiave}}" name="{{.Chiave}}" rows="{{.Righe}}">{{.Valore}}</textarea>
+    {{else}}<input type="text" id="{{.Chiave}}" name="{{.Chiave}}" value="{{.Valore}}">{{end}}
+  </div>{{end}}
+  {{if not .Diretta}}<div class="campo"><label for="nota">Nota per il Moderatore (facoltativa)</label><textarea id="nota" name="nota" rows="2"></textarea></div>{{end}}
+  <input type="hidden" name="modulo_completo" value="1">
+  <button class="pulsante">{{if .Diretta}}Salva{{else}}Invia la Correzione{{end}}</button>
+</form>
+{{end}}
+{{template "piede" .}}{{end}}
+
+{{/* La coda dei Moderatori, raggruppata per Foto: si approva campo per campo, ritoccando il
+     valore se serve; un campo cambiato nel frattempo è segnalato con le due versioni. */}}
+{{define "correzioni"}}{{template "testa" .}}
+{{with .Corpo}}{{$m := .Motivi}}
+{{range .Foto}}<section class="riquadro">
+  <h2 class="f5 mt0"><a class="link blue" href="foto/{{.Pid}}">{{if .Titolo}}{{.Titolo}}{{else}}Foto {{.Pid}}{{end}}</a> <span class="nota">{{.Pid}}</span></h2>
+  {{range .Correzioni}}<form class="modulo correzione" method="post" action="correzioni/{{.ID}}">
+    <p class="nota mt0">Da {{.Autore.Nome}} · {{.Creata.Format "02/01 15:04"}}{{if .Nota}} · «{{.Nota}}»{{end}}</p>
+    {{range .Campi}}<div class="campo">
+      <label><input type="checkbox" name="approva" value="{{.Chiave}}" checked> {{.Etichetta}}</label>
+      <p class="nota mv1">Prima: {{if .Da}}{{.Da}}{{else}}(vuoto){{end}}</p>
+      {{if .Cambiato}}<p class="esito errore mv1">Cambiato nel frattempo: ora è {{if .Ora}}«{{.Ora}}»{{else}}vuoto{{end}}.</p>{{end}}
+      <textarea name="valore.{{.Chiave}}" rows="2" aria-label="Valore proposto per {{.Etichetta}}">{{.A}}</textarea>
+    </div>{{end}}
+    <div class="flex flex-wrap gap2 items-end">
+      <button class="pulsante" name="azione" value="approva">Approva i campi scelti</button>
+      <select name="motivo" aria-label="Motivo del rifiuto"><option value="">senza motivo</option>{{range $m}}<option>{{.}}</option>{{end}}</select>
+      <input name="motivo_libero" placeholder="altro motivo" aria-label="Motivo libero">
+      <button class="pulsante pulsante-secondario" name="azione" value="rifiuta">Rifiuta</button>
+    </div>
+  </form>{{end}}
+</section>{{else}}<p>Nessuna Correzione in coda.</p>{{end}}
+{{end}}
+{{template "piede" .}}{{end}}
