@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // #128: dalla griglia filtrata alla coda; Salta e Salva portano alla successiva dello stesso
@@ -50,6 +51,10 @@ func TestCodaDaSistemare(t *testing.T) {
 	h(w, req)
 	if got := w.Header().Get("HX-Redirect"); got != "foto/5?coda=1&s=senza-datazione&visti=2%2C4" {
 		t.Errorf("dopo Salva: HTTP %d, HX-Redirect %q", w.Code, got)
+	}
+	// Il salvataggio avvia un build: finisce prima che il test tolga le cartelle.
+	for i := 0; i < 500 && strings.Contains(r.statoBuild(), "in corso"); i++ {
+		time.Sleep(10 * time.Millisecond)
 	}
 
 	// L'ultima: Salta torna all'elenco con l'esito, e l'elenco lo mostra.
