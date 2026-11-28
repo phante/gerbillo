@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -59,7 +60,7 @@ func TestIntorno(t *testing.T) {
 	var slugs []string
 	for i := range idx {
 		c.entita[idx[i].Slug] = &idx[i]
-		per[idx[i].Slug] = []*fotoPubblicata{{Pid: i + 1, Formato: "immagine"}}
+		per[idx[i].Slug] = []*fotoPubblicata{{Pid: strconv.Itoa(i + 1), Formato: "immagine"}}
 		slugs = append(slugs, idx[i].Slug)
 	}
 	b := &builder{opzioniBuild: opzioniBuild{base: "/g/"}, c: c}

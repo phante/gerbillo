@@ -68,41 +68,41 @@ func TestLeggiContenuti(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := map[int]*fotoPubblicata{}
+	f := map[string]*fotoPubblicata{}
 	for _, x := range c.foto {
 		f[x.Pid] = x
 	}
-	if s := f[1].Slug; len(s) != 1 || s[0] != "dighe/vajont" {
+	if s := f["1"].Slug; len(s) != 1 || s[0] != "dighe/vajont" {
 		t.Errorf("pid 1 eredita dalla categoria Vajont: %v", s)
 	}
-	if f[1].Datazione != "195X" || f[1].Authors[0] != "Ente" || f[1].Title != "Diga" {
-		t.Errorf("arricchimento della Foto non applicato: %+v", f[1])
+	if f["1"].Datazione != "195X" || f["1"].Authors[0] != "Ente" || f["1"].Title != "Diga" {
+		t.Errorf("arricchimento della Foto non applicato: %+v", f["1"])
 	}
-	if a := f[3].Authors; len(a) != 2 || a[0] != "Il guardiano" || a[1] != "paolog" {
+	if a := f["3"].Authors; len(a) != 2 || a[0] != "Il guardiano" || a[1] != "paolog" {
 		t.Errorf("alias composto: %v", a)
 	}
-	if len(f[2].Authors) != 0 || len(f[4].Authors) != 1 || f[4].Authors[0] != "Grezzo" {
-		t.Errorf("alias scartato o assente: %v, %v", f[2].Authors, f[4].Authors)
+	if len(f["2"].Authors) != 0 || len(f["4"].Authors) != 1 || f["4"].Authors[0] != "Grezzo" {
+		t.Errorf("alias scartato o assente: %v, %v", f["2"].Authors, f["4"].Authors)
 	}
-	if f[1].Geolocation.Regione != "Friuli-Venezia Giulia" {
-		t.Errorf("geolocation non ereditata: %+v", f[1].Geolocation)
+	if f["1"].Geolocation.Regione != "Friuli-Venezia Giulia" {
+		t.Errorf("geolocation non ereditata: %+v", f["1"].Geolocation)
 	}
-	if len(f[3].Slug) != 0 || len(c.ignoti) != 1 {
-		t.Errorf("slug sconosciuto: %v, ignoti %v", f[3].Slug, c.ignoti)
+	if len(f["3"].Slug) != 0 || len(c.ignoti) != 1 {
+		t.Errorf("slug sconosciuto: %v, ignoti %v", f["3"].Slug, c.ignoti)
 	}
-	if tg := f[3].tagPubblici(); len(tg) != 1 || tg[0] != "cellina" {
+	if tg := f["3"].tagPubblici(); len(tg) != 1 || tg[0] != "cellina" {
 		t.Errorf("tag pubblici %v", tg)
 	}
 	// Album riservati (#35): pubblica, cancella, senza riga (resta riservato), eccezione sulla Foto.
-	if f[6] == nil || f[7] != nil || f[8] != nil || f[9] == nil {
-		t.Errorf("riservati: pubblicato %v, cancellato %v, senza decisione %v, eccezione %v", f[6] != nil, f[7] != nil, f[8] != nil, f[9] != nil)
+	if f["6"] == nil || f["7"] != nil || f["8"] != nil || f["9"] == nil {
+		t.Errorf("riservati: pubblicato %v, cancellato %v, senza decisione %v, eccezione %v", f["6"] != nil, f["7"] != nil, f["8"] != nil, f["9"] != nil)
 	}
 	// Il Formato altro resta fuori finché non si decide file per file (#21); il pdf no.
-	if f[10] != nil || f[2] == nil {
-		t.Errorf("Formato altro %v, pdf %v", f[10] != nil, f[2] != nil)
+	if f["10"] != nil || f["2"] == nil {
+		t.Errorf("Formato altro %v, pdf %v", f["10"] != nil, f["2"] != nil)
 	}
 	// Album personale senza riga né abbinamento: il tag interno si deriva al build (#38).
-	if tg := f[4].Tags; len(tg) != 1 || tg[0] != daCollegare || len(f[4].tagPubblici()) != 0 {
+	if tg := f["4"].Tags; len(tg) != 1 || tg[0] != daCollegare || len(f["4"].tagPubblici()) != 0 {
 		t.Errorf("pid 4 senza da-collegare: %v", tg)
 	}
 }
@@ -131,17 +131,17 @@ func TestLeggiContenutiArricchimentoSovrapposto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := map[int]*fotoPubblicata{}
+	f := map[string]*fotoPubblicata{}
 	for _, x := range c.foto {
 		f[x.Pid] = x
 	}
-	if s := f[3].Slug; len(s) != 1 || s[0] != "dighe/vajont" || f[3].Title != "Sopra" {
-		t.Errorf("pid 3 senza la cartella sovrapposta: %+v", f[3])
+	if s := f["3"].Slug; len(s) != 1 || s[0] != "dighe/vajont" || f["3"].Title != "Sopra" {
+		t.Errorf("pid 3 senza la cartella sovrapposta: %+v", f["3"])
 	}
 	// mappature.yaml sovrapposto sostituisce quello dei contenuti: la categoria 10 non ha più riga,
 	// e Vajont a due livelli da Dighe non si abbina in automatico.
-	if len(f[1].Slug) != 0 || f[1].Datazione != "195X" {
-		t.Errorf("pid 1: %+v", f[1])
+	if len(f["1"].Slug) != 0 || f["1"].Datazione != "195X" {
+		t.Errorf("pid 1: %+v", f["1"])
 	}
 }
 
@@ -246,7 +246,7 @@ func TestBuild(t *testing.T) {
 	if !strings.Contains(leggi("f/2/index.html"), "statico/documento.svg") {
 		t.Error("PDF senza icona")
 	}
-	if u := (&builder{}).documento(&fotoPubblicata{Pid: 10, Formato: formatoAltro}); u != "" {
+	if u := (&builder{}).documento(&fotoPubblicata{Pid: "10", Formato: formatoAltro}); u != "" {
 		t.Errorf("documento di un Formato altro: %s", u)
 	}
 	// Senza -media il PDF si apre dalla Variante documento, e il BBCode usa la sua icona (#90).
@@ -269,20 +269,20 @@ func TestBuild(t *testing.T) {
 	if c := cerca.Pagine[2]; c.Titolo != "Pomase" || c.Tipo != "Contributori" || c.Slug != "" {
 		t.Errorf("Contributore nell'Indice di ricerca: %+v", c)
 	}
-	foto := map[int]fotoRicerca{}
+	foto := map[string]fotoRicerca{}
 	for _, f := range cerca.Foto {
 		foto[f.Pid] = f
 	}
-	if f := foto[1]; f.Titolo != "Diga" || f.Meta != "Vajont Ente Mario" || len(f.Entita) != 1 || f.Entita[0] != 0 || f.Mini != "" {
+	if f := foto["1"]; f.Titolo != "Diga" || f.Meta != "Vajont Ente Mario" || len(f.Entita) != 1 || f.Entita[0] != 0 || f.Mini != "" {
 		t.Errorf("Foto nell'Indice di ricerca: %+v", f)
 	}
-	if f := foto[2]; f.Titolo != "Vajont · foto 2" || f.Mini != "/g/statico/documento.svg" {
+	if f := foto["2"]; f.Titolo != "Vajont · foto 2" || f.Mini != "/g/statico/documento.svg" {
 		t.Errorf("PDF senza titolo nell'Indice di ricerca: %+v", f)
 	}
-	if !strings.HasSuffix(foto[3].Content, "18/07/2004") || !strings.HasSuffix(foto[5].Content, "Ottobre 2006") {
-		t.Errorf("Datazione nell'Indice di ricerca: %q, %q", foto[3].Content, foto[5].Content)
+	if !strings.HasSuffix(foto["3"].Content, "18/07/2004") || !strings.HasSuffix(foto["5"].Content, "Ottobre 2006") {
+		t.Errorf("Datazione nell'Indice di ricerca: %q, %q", foto["3"].Content, foto["5"].Content)
 	}
-	if strings.Contains(foto[3].Tags, "da-separare") {
+	if strings.Contains(foto["3"].Tags, "da-separare") {
 		t.Error("tag interno nell'Indice di ricerca")
 	}
 	if !strings.Contains(leggi("index.html"), `action="/g/cerca/"`) {
@@ -291,7 +291,7 @@ func TestBuild(t *testing.T) {
 	if !strings.Contains(leggi("cerca/index.html"), `INDICE="/g/statico/cerca.json",FOTO="/g/f/"`) {
 		t.Error("/cerca/ senza l'Indice di ricerca")
 	}
-	var idx map[string][]int
+	var idx map[string][]string
 	if err := json.Unmarshal([]byte(leggi("indice-foto.json")), &idx); err != nil || len(idx["dighe/vajont"]) != 2 {
 		t.Errorf("Indice delle Foto %v %v", idx, err)
 	}

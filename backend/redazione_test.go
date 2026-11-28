@@ -34,7 +34,7 @@ func gitLog(t *testing.T, dir, formato string) string {
 }
 
 // moduloDi sono i valori che il modulo mostra per la Foto: quelli pubblicati.
-func moduloDi(t *testing.T, r *redazione, pid int) map[string]string {
+func moduloDi(t *testing.T, r *redazione, pid string) map[string]string {
 	pub, _, _, err := r.fotoDaModificare(pid)
 	if err != nil {
 		t.Fatal(err)
@@ -50,8 +50,8 @@ func TestSalvaFoto(t *testing.T) {
 	r := redazioneProva(t)
 	admin := &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}
 	file := filepath.Join(r.contenuti, "arricchimento", "foto", "1.yaml")
-	m := moduloDi(t, r, 1)
-	if cambiati, err := r.salva(1, r.impronta(1), m, admin); err != nil || len(cambiati) != 0 {
+	m := moduloDi(t, r, "1")
+	if cambiati, err := r.salva("1", r.impronta("1"), m, admin); err != nil || len(cambiati) != 0 {
 		t.Fatalf("salvataggio senza modifiche: %v, %v", cambiati, err)
 	}
 	if gitLog(t, r.contenuti, "%s") != "contenuti di prova" {
@@ -60,7 +60,7 @@ func TestSalvaFoto(t *testing.T) {
 	m["title"] = "  Diga del Vajont  "
 	m["tags"] = "vajont\n\n longarone \n"
 	m["geolocation.coords"] = "46.2672, 12.3292"
-	cambiati, err := r.salva(1, r.impronta(1), m, admin)
+	cambiati, err := r.salva("1", r.impronta("1"), m, admin)
 	if err != nil || strings.Join(cambiati, ",") != "title,tags,geolocation.coords" {
 		t.Fatalf("salvataggio: %v, %v", cambiati, err)
 	}
@@ -94,7 +94,7 @@ title: Diga del Vajont
 	}
 	// Riportare i campi al valore importato li toglie dal file.
 	m["title"], m["tags"], m["geolocation.coords"], m["authors"], m["datazione"] = "Diga", "", "", "", ""
-	if _, err := r.salva(1, r.impronta(1), m, admin); err != nil {
+	if _, err := r.salva("1", r.impronta("1"), m, admin); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(file)
@@ -102,25 +102,25 @@ title: Diga del Vajont
 		t.Errorf("arricchimento dopo il ritorno all'Importazione:\n%s", b)
 	}
 	// Un campo che l'Importazione ha e il modulo svuota si scrive vuoto.
-	m = moduloDi(t, r, 3)
+	m = moduloDi(t, r, "3")
 	m["title"] = ""
-	if _, err := r.salva(3, r.impronta(3), m, admin); err != nil {
+	if _, err := r.salva("3", r.impronta("3"), m, admin); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(r.contenuti, "arricchimento", "foto", "3.yaml")); string(b) != "title: \"\"\n" {
 		t.Errorf("titolo svuotato:\n%s", b)
 	}
 	m["title"] = "Altrove" // di nuovo quello importato: il file sparisce
-	if _, err := r.salva(3, r.impronta(3), m, admin); err != nil {
+	if _, err := r.salva("3", r.impronta("3"), m, admin); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(r.contenuti, "arricchimento", "foto", "3.yaml")); !os.IsNotExist(err) {
 		t.Error("file di arricchimento non tolto")
 	}
 	for campo, valore := range map[string]string{"slug": "dighe/inventata", "geolocation.coords": "46,2672"} {
-		m := moduloDi(t, r, 4)
+		m := moduloDi(t, r, "4")
 		m[campo] = valore
-		if _, err := r.salva(4, r.impronta(4), m, admin); err == nil {
+		if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil {
 			t.Errorf("%s %q accettato", campo, valore)
 		}
 	}
@@ -168,11 +168,11 @@ func TestPaginaRedazione(t *testing.T) {
 		}
 	}
 	v := url.Values{}
-	for k, x := range moduloDi(t, r, 1) {
+	for k, x := range moduloDi(t, r, "1") {
 		v.Set(k, x)
 	}
 	v.Set("description", "Il coronamento")
-	v.Set("impronta", r.impronta(1))
+	v.Set("impronta", r.impronta("1"))
 	v.Set("modulo_completo", "1")
 	req := httptest.NewRequest("POST", "/admin/foto/1", strings.NewReader(v.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -213,9 +213,9 @@ func TestPuntoEreditatoNonSiCopia(t *testing.T) {
 	if !strings.Contains(b, "è il Punto di Vajont: vale se la Foto non ne ha uno.") || strings.Contains(b, "usa-diga") {
 		t.Errorf("scheda senza il riferimento, o con il pulsante:\n%s", b)
 	}
-	m := moduloDi(t, r, 1)
+	m := moduloDi(t, r, "1")
 	m["description"] = "Il coronamento"
-	if _, err := r.salva(1, r.impronta(1), m, &utente{ID: 2, Nome: "admin"}); err != nil {
+	if _, err := r.salva("1", r.impronta("1"), m, &utente{ID: 2, Nome: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	y, err := os.ReadFile(filepath.Join(r.contenuti, "arricchimento", "foto", "1.yaml"))
@@ -243,33 +243,33 @@ func TestSalvaVociGiaPresenti(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin := &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}
-	for _, pid := range []int{3, 4} {
+	for _, pid := range []string{"3", "4"} {
 		m := moduloDi(t, r, pid)
 		m["fonte"] = "Archivio"
 		if cambiati, err := r.salva(pid, r.impronta(pid), m, admin); err != nil || !slices.Equal(cambiati, []string{"fonte"}) {
-			t.Errorf("Foto %d: %v, %v", pid, cambiati, err)
+			t.Errorf("Foto %s: %v, %v", pid, cambiati, err)
 		}
 	}
 	// In blocco, una Foto così non ferma l'operazione.
-	e, _, err := r.applicaBlocco([]int{3, 4}, leggiModificaBlocco(url.Values{"modo.fonte": {"imposta"}, "valore.fonte": {"Altro archivio"}}), admin)
+	e, _, err := r.applicaBlocco([]string{"3", "4"}, leggiModificaBlocco(url.Values{"modo.fonte": {"imposta"}, "valore.fonte": {"Altro archivio"}}), admin)
 	if err != nil || len(e.errori) > 0 {
 		t.Errorf("blocco: %v, %v", e.errori, err)
 	}
 	// Un Alias si può anche aggiungere.
-	m := moduloDi(t, r, 1)
+	m := moduloDi(t, r, "1")
 	m["slug"] = "dighe/vajont\ndighe/pontesei-vecchia"
-	if _, err := r.salva(1, r.impronta(1), m, admin); err != nil {
+	if _, err := r.salva("1", r.impronta("1"), m, admin); err != nil {
 		t.Errorf("aggiunta di un Alias: %v", err)
 	}
 	// Le voci nuove si controllano, anche accanto a una voce vecchia.
-	m = moduloDi(t, r, 4)
+	m = moduloDi(t, r, "4")
 	m["slug"] = "dighe/tolta\ndighe/inventata"
-	if _, err := r.salva(4, r.impronta(4), m, admin); err == nil || !strings.Contains(err.Error(), "dighe/inventata") {
+	if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil || !strings.Contains(err.Error(), "dighe/inventata") {
 		t.Errorf("Slug inesistente aggiunto: %v", err)
 	}
-	m = moduloDi(t, r, 4)
+	m = moduloDi(t, r, "4")
 	m["categories"] = "fuori-vocabolario\ninventata"
-	if _, err := r.salva(4, r.impronta(4), m, admin); err == nil || !strings.Contains(err.Error(), "inventata") {
+	if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil || !strings.Contains(err.Error(), "inventata") {
 		t.Errorf("Categoria inesistente aggiunta: %v", err)
 	}
 }
@@ -278,7 +278,7 @@ func TestSalvaVociGiaPresenti(t *testing.T) {
 func TestPostIncompleto(t *testing.T) {
 	r := redazioneProva(t)
 	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
-	prima := moduloDi(t, r, 1)
+	prima := moduloDi(t, r, "1")
 	testa := gitLog(t, r.contenuti, "%H")
 	for _, c := range []struct{ nome, tipo, corpo string }{
 		{"vuoto", "application/x-www-form-urlencoded", ""},
@@ -294,7 +294,7 @@ func TestPostIncompleto(t *testing.T) {
 			t.Errorf("%s: HTTP %d\n%s", c.nome, w.Code, w.Body)
 		}
 	}
-	if !maps.Equal(moduloDi(t, r, 1), prima) || gitLog(t, r.contenuti, "%H") != testa {
+	if !maps.Equal(moduloDi(t, r, "1"), prima) || gitLog(t, r.contenuti, "%H") != testa {
 		t.Error("un POST incompleto ha cambiato la Foto")
 	}
 }
@@ -303,13 +303,13 @@ func TestPostIncompleto(t *testing.T) {
 func TestSalvaDatazione(t *testing.T) {
 	r := redazioneProva(t)
 	admin := &utente{ID: 2, Nome: "admin"}
-	m := moduloDi(t, r, 4)
+	m := moduloDi(t, r, "4")
 	m["datazione"] = "Pippo"
-	if _, err := r.salva(4, r.impronta(4), m, admin); err == nil || !strings.Contains(err.Error(), "non valida") {
+	if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil || !strings.Contains(err.Error(), "non valida") {
 		t.Errorf("Pippo: %v", err)
 	}
 	m["datazione"] = "maggio 2006"
-	if _, err := r.salva(4, r.impronta(4), m, admin); err != nil {
+	if _, err := r.salva("4", r.impronta("4"), m, admin); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(r.contenuti, "arricchimento", "foto", "4.yaml")); string(b) != "datazione: 2006-05\n" {
@@ -335,19 +335,19 @@ func TestSalvaCategorie(t *testing.T) {
 	r.usaVocabolario(vocabolario{Categories: []string{"documenti", "tecnica/turbine/pelton"},
 		TagsInterni: []tagInterno{{Nome: "da-collegare", Descrizione: "manca lo Slug"}}})
 	admin := &utente{ID: 2, Nome: "admin"}
-	m := moduloDi(t, r, 4)
+	m := moduloDi(t, r, "4")
 	m["categories"] = "tecnica/turbine/inventata"
-	if _, err := r.salva(4, r.impronta(4), m, admin); err == nil || !strings.Contains(err.Error(), "vocabolario") {
+	if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil || !strings.Contains(err.Error(), "vocabolario") {
 		t.Errorf("Categoria fuori dal vocabolario: %v", err)
 	}
 	// Dal modulo le Categorie arrivano come più valori dello stesso campo.
 	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
 	v := url.Values{}
-	for k, x := range moduloDi(t, r, 4) {
+	for k, x := range moduloDi(t, r, "4") {
 		v.Set(k, x)
 	}
 	v["categories"] = []string{"documenti", "tecnica/turbine/pelton"}
-	v.Set("impronta", r.impronta(4))
+	v.Set("impronta", r.impronta("4"))
 	v.Set("modulo_completo", "1")
 	req := httptest.NewRequest("POST", "/admin/foto/4", strings.NewReader(v.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -366,17 +366,17 @@ func TestSalvaCategorie(t *testing.T) {
 func TestSalvaDaModuloVecchio(t *testing.T) {
 	r := redazioneProva(t)
 	admin := &utente{ID: 2, Nome: "admin"}
-	partenza := r.impronta(1)
-	primo, secondo := moduloDi(t, r, 1), moduloDi(t, r, 1)
+	partenza := r.impronta("1")
+	primo, secondo := moduloDi(t, r, "1"), moduloDi(t, r, "1")
 	primo["tags"] += "\nprimo"
-	if _, err := r.salva(1, partenza, primo, admin); err != nil {
+	if _, err := r.salva("1", partenza, primo, admin); err != nil {
 		t.Fatal(err)
 	}
 	secondo["title"] = "Secondo"
-	if _, err := r.salva(1, partenza, secondo, admin); !errors.Is(err, errFotoCambiata) {
+	if _, err := r.salva("1", partenza, secondo, admin); !errors.Is(err, errFotoCambiata) {
 		t.Fatalf("secondo salvataggio: %v", err)
 	}
-	if m := moduloDi(t, r, 1); !strings.Contains(m["tags"], "primo") || m["title"] == "Secondo" {
+	if m := moduloDi(t, r, "1"); !strings.Contains(m["tags"], "primo") || m["title"] == "Secondo" {
 		t.Errorf("dopo il rifiuto: %v", m)
 	}
 	// Dalla scheda il rifiuto tiene la versione vecchia, così un altro Salva si rifiuta ancora.
@@ -412,13 +412,13 @@ func TestRegistraFallitoRipristina(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := leggiModificaBlocco(url.Values{"modo.fonte": {"imposta"}, "valore.fonte": {"Archivio"}})
-	if _, _, err := r.applicaBlocco([]int{4, 5, 1}, m, admin); err == nil {
+	if _, _, err := r.applicaBlocco([]string{"4", "5", "1"}, m, admin); err == nil {
 		t.Fatal("blocco riuscito con il commit rifiutato")
 	}
 	pulito(t, r)
-	mod := moduloDi(t, r, 1)
+	mod := moduloDi(t, r, "1")
 	mod["title"] = "Mai salvato"
-	if _, err := r.salva(1, r.impronta(1), mod, admin); err == nil {
+	if _, err := r.salva("1", r.impronta("1"), mod, admin); err == nil {
 		t.Fatal("salvataggio riuscito con il commit rifiutato")
 	}
 	pulito(t, r)
@@ -451,7 +451,7 @@ func TestTemporaneoFuoriDalCommit(t *testing.T) {
 	}
 	// La modifica in blocco registra tutta la cartella arricchimento.
 	m := leggiModificaBlocco(url.Values{"modo.fonte": {"imposta"}, "valore.fonte": {"Archivio"}})
-	if _, _, err := r.applicaBlocco([]int{1}, m, &utente{ID: 2, Nome: "admin"}); err != nil {
+	if _, _, err := r.applicaBlocco([]string{"1"}, m, &utente{ID: 2, Nome: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if out, _ := r.git("ls-files", "arricchimento/foto"); strings.Contains(out, suffissoTemporaneo) {

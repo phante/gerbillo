@@ -10,14 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
 type fotoPubblicata struct {
-	Pid          int
+	Pid          string
 	Title        string
 	Description  string
 	Alt          string
@@ -137,7 +136,7 @@ func leggiContenuti(dir, indice string, l livelloArricchimento) (*contenuti, err
 		c.completa(f)
 		c.foto = append(c.foto, f)
 	}
-	slices.SortFunc(c.foto, func(a, b *fotoPubblicata) int { return a.Pid - b.Pid })
+	slices.SortFunc(c.foto, ordineCaricamento)
 	return c, nil
 }
 
@@ -202,10 +201,10 @@ func (st *strati) arricchisci(f *fotoPubblicata) error {
 	return st.l.leggi(fileFoto(f.Pid), f)
 }
 
-func fileFoto(pid int) string { return filepath.Join("foto", nomeFoto(pid)) }
+func fileFoto(pid string) string { return filepath.Join("foto", nomeFoto(pid)) }
 
 // nomeFoto è il nome del YAML di una Foto, in importazione/foto/ e in arricchimento/foto/.
-func nomeFoto(pid int) string { return strconv.Itoa(pid) + ".yaml" }
+func nomeFoto(pid string) string { return pid + ".yaml" }
 
 // formato è il Formato di una Foto (CONTEXT): dice quali Varianti si possono generare.
 type formato string
@@ -295,7 +294,7 @@ func (c *contenuti) completa(f *fotoPubblicata) {
 			s = nuovo
 		}
 		if c.entita[s] == nil {
-			c.ignoti = append(c.ignoti, fmt.Sprintf("%d: %s", f.Pid, s))
+			c.ignoti = append(c.ignoti, fmt.Sprintf("%s: %s", f.Pid, s))
 			continue
 		}
 		if !slices.Contains(validi, s) {

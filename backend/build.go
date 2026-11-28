@@ -171,7 +171,7 @@ type builder struct {
 	diversi  int             // file scritti con -confronta
 	generati map[string]bool // con -confronta: tutti i file della Gallery nuova, anche quelli uguali
 	// per ogni Foto: l'elenco in cui sta (per precedente e successiva) e la sua posizione
-	contesto map[int]contestoFoto
+	contesto map[string]contestoFoto
 	mappe    map[string]int // map_ids → Entità che la hanno (stessaMappa)
 }
 
@@ -298,7 +298,7 @@ func (b *builder) mini(f *fotoPubblicata) string {
 	case b.media != "":
 		return b.media + f.Coppermine.Filepath + "thumb_" + f.Coppermine.Filename
 	}
-	return b.base + "f/" + strconv.Itoa(f.Pid) + "/mini.webp"
+	return b.base + "f/" + f.Pid + "/mini.webp"
 }
 
 func (b *builder) schermo(f *fotoPubblicata) string {
@@ -308,7 +308,7 @@ func (b *builder) schermo(f *fotoPubblicata) string {
 	case b.media != "":
 		return b.media + f.Coppermine.Filepath + f.Coppermine.Filename
 	}
-	return b.base + "f/" + strconv.Itoa(f.Pid) + "/schermo.webp"
+	return b.base + "f/" + f.Pid + "/schermo.webp"
 }
 
 // originale è l'URL dell'Originale: con -media il file di Coppermine. Dopo lo Switch
@@ -329,7 +329,7 @@ func (b *builder) documento(f *fotoPubblicata) string {
 	case b.media != "":
 		return b.originale(f)
 	}
-	return b.base + "f/" + strconv.Itoa(f.Pid) + "/" + nomeDocumento(f.Formato)
+	return b.base + "f/" + f.Pid + "/" + nomeDocumento(f.Formato)
 }
 
 // nomeDocumento è il nome della Variante documento: una copia dell'Originale, che per un PDF è il contenuto.
@@ -341,15 +341,15 @@ func (b *builder) titolo(f *fotoPubblicata) string {
 	case f.Title != "":
 		return f.Title
 	case len(f.Slug) > 0:
-		return b.c.entita[f.Slug[0]].Title + " · foto " + strconv.Itoa(f.Pid)
+		return b.c.entita[f.Slug[0]].Title + " · foto " + f.Pid
 	}
-	return "Foto " + strconv.Itoa(f.Pid)
+	return "Foto " + f.Pid
 }
 
 func (b *builder) miniature(fs []*fotoPubblicata) []miniatura {
 	m := make([]miniatura, len(fs))
 	for i, f := range fs {
-		m[i] = miniatura{b.url("f", strconv.Itoa(f.Pid)), b.mini(f), f.Title}
+		m[i] = miniatura{b.url("f", f.Pid), b.mini(f), f.Title}
 	}
 	return m
 }
@@ -373,7 +373,7 @@ func (b *builder) tutto() error {
 			altre[r] = append(altre[r], f)
 		}
 	}
-	b.contesto = map[int]contestoFoto{}
+	b.contesto = map[string]contestoFoto{}
 	casa := voce{URL: b.url(), Testo: "Gallery"}
 
 	// Entità: una griglia per pagina del sito, che è anche il contesto delle sue Foto.
@@ -533,7 +533,7 @@ func luogoEntita(e *entita) string {
 }
 
 func (b *builder) paginaFoto(f *fotoPubblicata, casa voce) error {
-	pid := strconv.Itoa(f.Pid)
+	pid := f.Pid
 	c := corpoFoto{
 		Schermo: b.schermo(f), Mini: b.mini(f), Formato: f.Formato,
 		Alt: f.Alt, Description: f.Description, Authors: strings.Join(f.Authors, ", "), Fonte: f.Fonte,
@@ -576,10 +576,10 @@ func (b *builder) paginaFoto(f *fotoPubblicata, casa voce) error {
 	if ctx, ok := b.contesto[f.Pid]; ok {
 		p.Briciole = append(p.Briciole, ctx.su)
 		if ctx.i > 0 {
-			p.Indietro = b.url("f", strconv.Itoa(ctx.elenco[ctx.i-1].Pid))
+			p.Indietro = b.url("f", ctx.elenco[ctx.i-1].Pid)
 		}
 		if ctx.i+1 < len(ctx.elenco) {
-			p.Avanti = b.url("f", strconv.Itoa(ctx.elenco[ctx.i+1].Pid))
+			p.Avanti = b.url("f", ctx.elenco[ctx.i+1].Pid)
 		}
 	}
 	return b.scrivi("foto", p, "f", pid)
@@ -705,7 +705,7 @@ func (b *builder) statici(perEntita map[string][]*fotoPubblicata) error {
 			return err
 		}
 	}
-	indice := map[string][]int{}
+	indice := map[string][]string{}
 	for s, fs := range perEntita {
 		for _, f := range fs {
 			indice[s] = append(indice[s], f.Pid)

@@ -31,8 +31,8 @@ func redazioneConIndice(t *testing.T) *redazione {
 	return r
 }
 
-func pids(fs []*fotoIndice) []int {
-	var p []int
+func pids(fs []*fotoIndice) []string {
+	var p []string
 	for _, f := range fs {
 		p = append(p, f.Pid)
 	}
@@ -43,20 +43,20 @@ func TestIndiceRedazione(t *testing.T) {
 	r := redazioneConIndice(t)
 	idx := r.indiceCorrente()
 	// Per album, poi per pid. Delle riservate ci sono solo quelle pubblicate: l'album di 6, e 9 a mano.
-	if p := pids(filtro{}.applica(idx)); !slices.Equal(p, []int{1, 2, 3, 4, 5, 6, 9}) {
+	if p := pids(filtro{}.applica(idx)); !slices.Equal(p, []string{"1", "2", "3", "4", "5", "6", "9"}) {
 		t.Errorf("ordine: %v", p)
 	}
-	f := idx.Foto[idx.perPid[4]]
+	f := idx.Foto[idx.perPid["4"]]
 	if f.Contributore == nil || f.Contributore.Nome != "Pomase" || f.Album != "Varie" || f.Mini == "" || !strings.Contains(strings.Join(f.Tag, ","), daCollegare) {
 		t.Errorf("pid 4: %+v", f)
 	}
-	casi := map[string][]int{
-		"s=da-collegare":                          {4, 5, 6, 9}, // senza slug: il tag si deriva al build
-		"s=da-separare":                           {3},
-		"s=senza-datazione":                       {2, 4, 5, 6, 9},
-		"s=datazione-da-sistemare":                {5},
-		"s=da-collegare&s=datazione-da-sistemare": {5},
-		"s=inventato":                             {1, 2, 3, 4, 5, 6, 9},
+	casi := map[string][]string{
+		"s=da-collegare":                          {"4", "5", "6", "9"}, // senza slug: il tag si deriva al build
+		"s=da-separare":                           {"3"},
+		"s=senza-datazione":                       {"2", "4", "5", "6", "9"},
+		"s=datazione-da-sistemare":                {"5"},
+		"s=da-collegare&s=datazione-da-sistemare": {"5"},
+		"s=inventato":                             {"1", "2", "3", "4", "5", "6", "9"},
 		"s=senza-datazione&s=da-separare":         nil,
 	}
 	for q, atteso := range casi {
@@ -106,16 +106,16 @@ func TestElencoEScheda(t *testing.T) {
 		t.Error("indice nuovo senza ricarica")
 	}
 	// Un salvataggio che toglie da-collegare fa uscire la Foto dall'elenco a fine build.
-	m := moduloDi(t, r, 4)
+	m := moduloDi(t, r, "4")
 	m["slug"], m["tags"] = "dighe/vajont", ""
-	if _, err := r.salva(4, r.impronta(4), m, &utente{ID: 2, Nome: "admin"}); err != nil {
+	if _, err := r.salva("4", r.impronta("4"), m, &utente{ID: 2, Nome: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.build(); err != nil {
 		t.Fatal(err)
 	}
 	r.dopoBuild()
-	if p := pids(leggiFiltro(url.Values{"s": {"da-collegare"}}).applica(r.indiceCorrente())); !slices.Equal(p, []int{5, 6, 9}) {
+	if p := pids(leggiFiltro(url.Values{"s": {"da-collegare"}}).applica(r.indiceCorrente())); !slices.Equal(p, []string{"5", "6", "9"}) {
 		t.Errorf("da-collegare dopo il salvataggio: %v", p)
 	}
 }
@@ -148,17 +148,17 @@ func TestRicalcolaSoloAdmin(t *testing.T) {
 func TestAltriFiltri(t *testing.T) {
 	r := redazioneConIndice(t)
 	idx := r.indiceCorrente()
-	casi := map[string][]int{
-		"e=dighe/vajont":            {1, 2},
-		"a=30":                      {4, 5},
-		"f=documento":               {2},
-		"f=immagine&a=14":           {1},
-		"q=diga":                    {1},
-		"u=74":                      {4},
-		"au=Ente":                   {1},
+	casi := map[string][]string{
+		"e=dighe/vajont":            {"1", "2"},
+		"a=30":                      {"4", "5"},
+		"f=documento":               {"2"},
+		"f=immagine&a=14":           {"1"},
+		"q=diga":                    {"1"},
+		"u=74":                      {"4"},
+		"au=Ente":                   {"1"},
 		"au=Ente&s=senza-datazione": nil,
-		"t=da-collegare&a=30":       {4, 5},
-		"o=pid&a=30":                {4, 5},
+		"t=da-collegare&a=30":       {"4", "5"},
+		"o=pid&a=30":                {"4", "5"},
 	}
 	for q, atteso := range casi {
 		v, _ := url.ParseQuery(q)
@@ -184,7 +184,7 @@ func TestAltriFiltri(t *testing.T) {
 	}
 	// L'ordinamento per Datazione mette in fondo le Foto senza.
 	v, _ = url.ParseQuery("o=datazione")
-	if p := pids(leggiFiltro(v).applica(idx)); p[0] != 1 || p[1] != 3 {
+	if p := pids(leggiFiltro(v).applica(idx)); p[0] != "1" || p[1] != "3" {
 		t.Errorf("per Datazione: %v", p)
 	}
 	for in, out := range map[string]string{"3": "3", "999": "./?q=999", "https://progettodighe.it/gallery/f/4/": "4", "/gerbillo/f/5": "5", "la diga": "./?q=la+diga"} {
@@ -245,7 +245,7 @@ func TestSegniDelleMiniature(t *testing.T) {
 			t.Errorf("elenco senza %q", atteso)
 		}
 	}
-	nomi := func(q string, pid int) []string {
+	nomi := func(q string, pid string) []string {
 		v, _ := url.ParseQuery(q)
 		var n []string
 		for _, s := range leggiFiltro(v).segni(&idx.Foto[idx.perPid[pid]]) {
@@ -255,22 +255,22 @@ func TestSegniDelleMiniature(t *testing.T) {
 	}
 	casi := []struct {
 		q      string
-		pid    int
+		pid    string
 		attesi []string
 	}{
-		{"", 5, []string{"da-collegare", "Datazione da sistemare"}}, // non anche «senza Datazione»
-		{"s=da-collegare", 5, []string{"Datazione da sistemare"}},
-		{"s=datazione-da-sistemare", 5, []string{"da-collegare"}},
-		{"s=senza-datazione", 5, []string{"da-collegare", "Datazione da sistemare"}},
-		{"", 4, []string{"da-collegare", "Senza Datazione"}},
-		{"", 1, nil},
+		{"", "5", []string{"da-collegare", "Datazione da sistemare"}}, // non anche «senza Datazione»
+		{"s=da-collegare", "5", []string{"Datazione da sistemare"}},
+		{"s=datazione-da-sistemare", "5", []string{"da-collegare"}},
+		{"s=senza-datazione", "5", []string{"da-collegare", "Datazione da sistemare"}},
+		{"", "4", []string{"da-collegare", "Senza Datazione"}},
+		{"", "1", nil},
 	}
 	for _, c := range casi {
 		if n := nomi(c.q, c.pid); !slices.Equal(n, c.attesi) {
-			t.Errorf("%q, pid %d: %v, attesi %v", c.q, c.pid, n, c.attesi)
+			t.Errorf("%q, pid %s: %v, attesi %v", c.q, c.pid, n, c.attesi)
 		}
 	}
-	if s := (filtro{}).segni(&idx.Foto[idx.perPid[4]]); len(s) != 2 || !s[0].Interno || s[1].Interno {
+	if s := (filtro{}).segni(&idx.Foto[idx.perPid["4"]]); len(s) != 2 || !s[0].Interno || s[1].Interno {
 		t.Errorf("interno: %+v", s)
 	}
 }

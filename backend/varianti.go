@@ -21,7 +21,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,7 +54,7 @@ type configVarianti struct {
 }
 
 type fotoOriginale struct {
-	pid                int
+	pid                string
 	formato            formato
 	filepath, filename string
 }
@@ -101,12 +100,12 @@ func generaVarianti(args []string) error {
 		go func() {
 			defer wg.Done()
 			for f := range coda {
-				dir := filepath.Join(c.Varianti, strconv.Itoa(f.pid))
+				dir := filepath.Join(c.Varianti, f.pid)
 				if f.formato == formatoPDF {
 					// La Variante documento è il file stesso, pubblico (#90).
 					if err := copiaDocumento(client, c.Originali, dir, f); err != nil {
 						mu.Lock()
-						errori = append(errori, fmt.Sprintf("%d %s%s: %v", f.pid, f.filepath, f.filename, err))
+						errori = append(errori, fmt.Sprintf("%s %s%s: %v", f.pid, f.filepath, f.filename, err))
 						mu.Unlock()
 					}
 					altri.Add(1)
@@ -132,7 +131,7 @@ func generaVarianti(args []string) error {
 				}
 				if err != nil {
 					mu.Lock()
-					errori = append(errori, fmt.Sprintf("%d %s%s: %v", f.pid, f.filepath, f.filename, err))
+					errori = append(errori, fmt.Sprintf("%s %s%s: %v", f.pid, f.filepath, f.filename, err))
 					mu.Unlock()
 					continue
 				}

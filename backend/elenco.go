@@ -21,7 +21,7 @@ import (
 
 // fotoIndice è una Foto nell'indice della redazione.
 type fotoIndice struct {
-	Pid          int      `json:"pid"`
+	Pid          string   `json:"pid"`
 	Titolo       string   `json:"titolo,omitempty"`
 	Descrizione  string   `json:"descrizione,omitempty"`
 	Slug         []string `json:"slug,omitempty"`
@@ -45,7 +45,7 @@ type indiceRedazione struct {
 	Generato time.Time    `json:"generato"`
 	Foto     []fotoIndice `json:"foto"` // per album, poi per pid
 	Avvisi   []string     `json:"avvisi,omitempty"`
-	perPid   map[int]int
+	perPid   map[string]int
 }
 
 // scriviIndiceRedazione è la parte del build che scrive redazione.json (build -redazione).
@@ -87,7 +87,7 @@ func (c *contenuti) avvisiRedazione() []string {
 }
 
 func ordinaIndice(fs []fotoIndice) {
-	slices.SortFunc(fs, func(a, b fotoIndice) int { return cmp.Or(a.Aid-b.Aid, a.Pid-b.Pid) })
+	slices.SortFunc(fs, func(a, b fotoIndice) int { return cmp.Or(a.Aid-b.Aid, cmpPid(a.Pid, b.Pid)) })
 }
 
 func leggiIndiceRedazione(p string) (*indiceRedazione, error) {
@@ -99,7 +99,7 @@ func leggiIndiceRedazione(p string) (*indiceRedazione, error) {
 	if err := json.Unmarshal(d, idx); err != nil {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
-	idx.perPid = make(map[int]int, len(idx.Foto))
+	idx.perPid = make(map[string]int, len(idx.Foto))
 	for i, f := range idx.Foto {
 		idx.perPid[f.Pid] = i
 	}
@@ -167,7 +167,7 @@ var filtriDaSistemare = sync.OnceValue(func() []daSistemare {
 })
 
 type miniaturaBackend struct {
-	Pid                 int
+	Pid                 string
 	Titolo, Album, Mini string
 	Link                string
 	Segni               []segno
@@ -252,7 +252,7 @@ func (r *redazione) elencoFoto(w http.ResponseWriter, req *http.Request) {
 		c.Avanti = pagina(c.Pagina + 1)
 	}
 	for _, x := range trovate[min((c.Pagina-1)*fotoPerPaginaBackend, len(trovate)):min(c.Pagina*fotoPerPaginaBackend, len(trovate))] {
-		c.Foto = append(c.Foto, miniaturaBackend{Pid: x.Pid, Titolo: x.Titolo, Album: x.Album, Mini: x.Mini, Link: fmt.Sprintf("foto/%d%s", x.Pid, c.Query), Segni: f.segni(x)})
+		c.Foto = append(c.Foto, miniaturaBackend{Pid: x.Pid, Titolo: x.Titolo, Album: x.Album, Mini: x.Mini, Link: "foto/" + x.Pid + c.Query, Segni: f.segni(x)})
 	}
 	if c.Totale == 0 && len(idx.Foto) > 0 { // senza indice togliere i filtri non serve
 		c.Togli = f.togli(c.Faccette)
@@ -284,11 +284,11 @@ func (r *redazione) freschezza(w http.ResponseWriter, req *http.Request) {
 }
 
 // vicine sono la Foto precedente e la successiva di pid nell'elenco filtrato, e la sua posizione.
-func (r *redazione) vicine(pid int, f filtro) (prima, dopo, pos, tot int) {
+func (r *redazione) vicine(pid string, f filtro) (prima, dopo string, pos, tot int) {
 	trovate := f.applica(r.indiceCorrente())
 	i := slices.IndexFunc(trovate, func(x *fotoIndice) bool { return x.Pid == pid })
 	if i < 0 {
-		return 0, 0, 0, len(trovate)
+		return "", "", 0, len(trovate)
 	}
 	if i > 0 {
 		prima = trovate[i-1].Pid

@@ -173,9 +173,9 @@ func (f filtro) applica(idx *indiceRedazione) []*fotoIndice {
 	}
 	switch f.ordine { // l'indice è già per album, poi per pid
 	case "pid":
-		slices.SortFunc(out, func(a, b *fotoIndice) int { return a.Pid - b.Pid })
+		slices.SortFunc(out, func(a, b *fotoIndice) int { return cmpPid(a.Pid, b.Pid) })
 	case "data":
-		slices.SortStableFunc(out, func(a, b *fotoIndice) int { return cmp.Or(strings.Compare(a.Data, b.Data), a.Pid-b.Pid) })
+		slices.SortStableFunc(out, func(a, b *fotoIndice) int { return cmp.Or(strings.Compare(a.Data, b.Data), cmpPid(a.Pid, b.Pid)) })
 	case "datazione": // le Foto senza Datazione in fondo
 		slices.SortStableFunc(out, func(a, b *fotoIndice) int {
 			if (a.Datazione == "") != (b.Datazione == "") {
@@ -184,7 +184,7 @@ func (f filtro) applica(idx *indiceRedazione) []*fotoIndice {
 				}
 				return -1
 			}
-			return cmp.Or(strings.Compare(a.Datazione, b.Datazione), a.Pid-b.Pid)
+			return cmp.Or(strings.Compare(a.Datazione, b.Datazione), cmpPid(a.Pid, b.Pid))
 		})
 	}
 	return out
