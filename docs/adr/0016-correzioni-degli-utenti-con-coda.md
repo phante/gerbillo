@@ -1,6 +1,6 @@
 # Correzioni degli utenti con coda di moderazione
 
-Deciso il 24/10/2026, nel grilling di #5. Arriva con lo Switch: prima non ci sono Contributori, e le Foto le corregge solo un Moderatore.
+Deciso il 24/10/2026, nel grilling di #5. Dal 28/11/2026 chi salta la coda lo dicono i Permessi dei Gruppi (ADR 0022): le regole qui sotto sono quelle di partenza di `groups.yaml`. Arriva con lo Switch: prima non ci sono Contributori, e le Foto le corregge solo un Moderatore.
 
 Chiunque abbia una sessione del forum può proporre una Correzione a una Foto pubblicata, dal link "Segnala una correzione" della pagina della Foto. Il link apre nel Backend un modulo con il pid già compilato. La Correzione è strutturata: valori nuovi per i campi, con una nota facoltativa. Il Moderatore la approva o la rifiuta con un clic, senza riscrivere a mano ciò che l'utente ha già detto.
 
@@ -25,6 +25,6 @@ Chiunque abbia una sessione del forum può proporre una Correzione a una Foto pu
 
 ## Consequences
 
-- Ogni Foto ha come Contributore un account del forum. Il bot Telegram è scartato (#33): si carica solo dal Backend. Contributori senza account del forum: #41.
+- Ogni Foto ha come Contributore un Utente di Gerbillo: un account del forum o un esterno entrato con il link via mail (ADR 0022). Il bot Telegram è scartato (#33): si carica solo dal Backend.
 - Gli account si cancellano a mano dalla console del forum, quindi può sparire anche uno con Foto o Correzioni. Gerbillo lo tollera: la Foto tiene `contributore.nome` e resta pubblicata, e le Correzioni ancora aperte si chiudono come rifiutate. Alcune Foto di Coppermine hanno già perso il Contributore: l'Importazione prende il nome da `phpbb_users` tramite `owner_id`, quindi le pubblica senza `contributore` e le conta nel rapporto. Coppermine 1.4 di serie ha anche `owner_name` in `cpg1410_pictures`: se in produzione è valorizzato, il nome si può recuperare (manca nel dump di prova, da verificare in #9).
 - Il Backend deve sapere se l'utente è in *Gallery unlimited*: lo dice già il campo `groups` del bridge.

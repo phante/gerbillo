@@ -1,5 +1,7 @@
 # Autenticazione tramite estensione bridge di phpBB
 
+Rivisto il 28/11/2026: il forum è uno dei fornitori di identità di Gerbillo, accanto al link via mail, e i Moderatori si definiscono con i Permessi dei Gruppi (ADR 0022). Il bridge restituisce anche i `group_id` e la `email`.
+
 Il Backend non ha utenti propri: riusa la sessione del forum. Un'estensione phpBB (`ext/…`) espone un controller raggiungibile solo da `127.0.0.1`. Il controller risponde con JSON versionato: `{v, authenticated, user_id, username, groups}`. Il Backend lo chiama quando non ha una sessione propria valida, poi crea una propria sessione di breve durata. I Moderatori sono definiti dai gruppi phpBB. Il Backend dipende da una propria interfaccia "utente corrente", non da phpBB direttamente.
 
 ## Considered Options
