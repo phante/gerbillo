@@ -14,16 +14,16 @@ mkdir -p "$DIR/stato"
 . "$ENV"
 
 avvisa() {
-  curl -s -o /dev/null -X POST "https://api.telegram.org/bot$TELEGRAM_TOKEN/sendMessage" \
-    -d chat_id="$TELEGRAM_CHAT_ID" --data-urlencode text="gerbillo-dev: $1"
+  curl -s -o /dev/null -X POST "https://api.telegram.org/bot$GERBILLO_TELEGRAM_TOKEN/sendMessage" \
+    -d chat_id="$GERBILLO_TELEGRAM_CHAT_ID" --data-urlencode text="gerbillo-dev: $1"
 }
 
 # Cancella i messaggi con le password del container che sta per sparire: gli id sono nel suo log.
 # Telegram rifiuta quelli già cancellati o più vecchi di 48 ore: va bene così.
 cancella_password() {
   docker logs "$NOME" 2>&1 | sed -n 's/.* telegram message_id=\([0-9]*\)$/\1/p' | while read -r id; do
-    curl -s -o /dev/null -X POST "https://api.telegram.org/bot$TELEGRAM_TOKEN/deleteMessage" \
-      -d chat_id="$TELEGRAM_CHAT_ID" -d message_id="$id"
+    curl -s -o /dev/null -X POST "https://api.telegram.org/bot$GERBILLO_TELEGRAM_TOKEN/deleteMessage" \
+      -d chat_id="$GERBILLO_TELEGRAM_CHAT_ID" -d message_id="$id"
   done
 }
 

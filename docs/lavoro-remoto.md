@@ -61,7 +61,7 @@ Sul server:
 sudo install -m 755 /tmp/gerbillo-dev-aggiorna.sh /usr/local/bin/
 sudo install -m 644 /tmp/gerbillo-dev.service /tmp/gerbillo-dev.timer /etc/systemd/system/
 sudo install -m 600 /dev/null /etc/gerbillo-dev.env
-sudoedit /etc/gerbillo-dev.env          # TELEGRAM_TOKEN=…  TELEGRAM_CHAT_ID=21449581
+sudoedit /etc/gerbillo-dev.env          # come server/gerbillo-dev.env.example
 sudo install -m 644 /tmp/nginx-gerbillo.conf /etc/nginx/snippets/gerbillo.conf
 # in /etc/nginx/sites-available/dev.progettodighe.it, nel server block 443 di
 # dev.progettodighe.it, accanto a "include snippets/location-acme-challenge.conf;":
