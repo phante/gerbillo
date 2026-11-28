@@ -19,6 +19,7 @@ export GERBILLO_SEME=$PWD/seme GERBILLO_DIST=$PWD/dist \
   GERBILLO_BASE=/gerbillo/ GERBILLO_ALBUMS_URL=http://127.0.0.1:${PORTA_MEDIA:-8092}/albums/ \
   GERBILLO_STRISCIA="anteprima locale" GERBILLO_USERS=$lavoro/users \
   GERBILLO_STORE_COPPERMINE=http://127.0.0.1:${PORTA_MEDIA:-8092}/albums/ GERBILLO_VARIANTI=$lavoro/varianti \
-  GERBILLO_NOMINATIM=http://127.0.0.1:${PORTA_MEDIA:-8092}/nominatim
+  GERBILLO_NOMINATIM=http://127.0.0.1:${PORTA_MEDIA:-8092}/nominatim \
+  GERBILLO_VOCABOLARIO=$PWD/seme/vocabolario.yaml
 # Il link di accesso va nel log (senza Telegram): lo legge e2e/accesso.ts.
 exec "$lavoro/gerbillo" serve 2> >(tee e2e/.avvio.log >&2)

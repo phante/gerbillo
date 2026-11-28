@@ -170,6 +170,8 @@ document.addEventListener("click",function(e){
     {{if .Luogo}}<div class="grid-row"><span class="svg-inline" aria-hidden="true">{{icona "route"}}</span><small class="ttu tracked black-70">Luogo:</small><span class="black-70 ml1 fw5">{{.Luogo}}</span></div>{{end}}
     <div class="grid-row"><span class="svg-inline" aria-hidden="true">{{icona "send-mail"}}</span><small class="ttu tracked black-70">Caricata:</small>
       <span class="black-70 ml1 fw5">{{.Caricata}}{{with .Contributore}} da <a class="black-80 ph1 br1 hover-bg-yellow transition-all" href="{{.URL}}">{{.Testo}}</a>{{end}}</span></div>
+    {{if .Categorie}}<div class="grid-row"><span class="svg-inline" aria-hidden="true">{{icona "hashtag"}}</span><small class="ttu tracked black-70">Categorie:</small>
+      <div class="black-70">{{range $i, $e := .Categorie}}{{if $i}} | {{end}}<a class="black-80 ph1 br1 hover-bg-yellow transition-all" href="{{$e.URL}}">{{$e.Testo}}</a>{{end}}</div></div>{{end}}
     {{if .Tags}}<div class="grid-row"><span class="svg-inline" aria-hidden="true">{{icona "hashtag"}}</span><small class="ttu tracked black-70">Tag:</small><span class="black-70 ml1">{{range $i, $t := .Tags}}{{if $i}}, {{end}}{{$t}}{{end}}</span></div>{{end}}
     <div class="grid-row"><span class="svg-inline" aria-hidden="true">{{icona "cc"}}</span><small class="ttu tracked black-70">Licenza:</small>
       <span class="black-70 ml1 fw5">{{if .Licenza.URL}}<a class="black-80 ph1 br1 hover-bg-yellow transition-all" href="{{.Licenza.URL}}">{{.Licenza.Testo}}</a>{{else}}{{.Licenza.Testo}}{{end}}</span></div>
