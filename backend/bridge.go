@@ -27,6 +27,7 @@ const (
 type bridgeForum struct {
 	url    string // il controller, su 127.0.0.1
 	login  string // la pagina di accesso del forum, per chi arriva da ospite
+	cookie string // cookie_name di phpBB (GERBILLO_FORUM_COOKIE): la sessione è <cookie>_sid
 	client *http.Client
 
 	mu       sync.Mutex
@@ -38,26 +39,26 @@ type sessioneBackend struct {
 	scadenza time.Time
 }
 
-func nuovoBridge(url, login string) *bridgeForum {
-	return &bridgeForum{url: url, login: login, sessioni: map[string]sessioneBackend{}, client: &http.Client{
+func nuovoBridge(url, login, cookie string) *bridgeForum {
+	return &bridgeForum{url: url, login: login, cookie: cookie, sessioni: map[string]sessioneBackend{}, client: &http.Client{
 		Timeout: 2 * time.Second,
 		// Il controller non rimanda altrove: se succede, i cookie del forum non lo seguono.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }
 
-// sidForum è il valore del cookie _sid del forum. Il nome ha il prefisso scelto in phpBB.
-func sidForum(r *http.Request) string {
-	for _, c := range r.Cookies() {
-		if strings.HasSuffix(c.Name, "_sid") && c.Value != "" {
-			return c.Value
-		}
+// sidForum è il valore del cookie <cookie_name>_sid del forum, lo stesso che legge il
+// controller PHP: un altro cookie …_sid dello stesso dominio non conta (#120).
+func (b *bridgeForum) sidForum(r *http.Request) string {
+	c, err := r.Cookie(b.cookie + "_sid")
+	if err != nil {
+		return ""
 	}
-	return ""
+	return c.Value
 }
 
 func (b *bridgeForum) Utente(r *http.Request) *utente {
-	sid := sidForum(r)
+	sid := b.sidForum(r)
 	if sid == "" { // senza sessione del forum il bridge risponderebbe comunque "ospite"
 		return nil
 	}
@@ -140,6 +141,6 @@ func (b *bridgeForum) Accedi(w http.ResponseWriter, _ *http.Request) {
 // Backend il bridge riconosce di nuovo l'utente.
 func (b *bridgeForum) Esci(_ http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
-	delete(b.sessioni, sidForum(r))
+	delete(b.sessioni, b.sidForum(r))
 	b.mu.Unlock()
 }

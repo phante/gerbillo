@@ -46,7 +46,12 @@ func main() {
 	// il forum, è chi si sceglie dopo il link di accesso mandato su Telegram (#141).
 	var uc utenteCorrente
 	if u := os.Getenv("GERBILLO_BRIDGE"); u != "" {
-		uc = nuovoBridge(u, os.Getenv("GERBILLO_FORUM_LOGIN"))
+		cookie := os.Getenv("GERBILLO_FORUM_COOKIE")
+		if cookie == "" {
+			fmt.Fprintln(os.Stderr, "GERBILLO_FORUM_COOKIE mancante: il cookie_name di phpBB, per esempio phpbb3_brrc7")
+			os.Exit(2)
+		}
+		uc = nuovoBridge(u, os.Getenv("GERBILLO_FORUM_LOGIN"), cookie)
 	} else {
 		base := os.Getenv("GERBILLO_URL")
 		if base == "" {
