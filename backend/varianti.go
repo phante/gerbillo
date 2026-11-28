@@ -30,7 +30,6 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/gen2brain/webp"
 	"golang.org/x/image/draw"
-	"gopkg.in/yaml.v3"
 )
 
 type variante struct {
@@ -192,29 +191,18 @@ func presenti(dir string) bool {
 	return true
 }
 
-// leggiFotoImportate legge pid, Formato e percorso dell'Originale dai YAML di G1.
+// leggiFotoImportate legge pid, Formato e percorso dell'Originale delle sole Foto pubbliche,
+// con la stessa regola del build (leggiContenuti): una Foto riservata non ha Varianti, perché
+// i pid sono in sequenza e /gallery/f/<pid>/ si indovina (#119).
 func leggiFotoImportate(dir string) ([]fotoOriginale, error) {
-	file, err := filepath.Glob(filepath.Join(dir, "importazione", "foto", "*.yaml"))
+	c, err := leggiContenuti(dir, "", nuovoLivello(dir, ""))
 	if err != nil {
 		return nil, err
 	}
-	var out []fotoOriginale
-	for _, p := range file {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return nil, err
-		}
-		var y struct {
-			Pid        int
-			Formato    formato
-			Coppermine struct{ Filepath, Filename string }
-		}
-		if err := yaml.Unmarshal(b, &y); err != nil {
-			return nil, fmt.Errorf("%s: %w", p, err)
-		}
-		out = append(out, fotoOriginale{y.Pid, y.Formato, y.Coppermine.Filepath, y.Coppermine.Filename})
+	out := make([]fotoOriginale, 0, len(c.foto))
+	for _, f := range c.foto {
+		out = append(out, fotoOriginale{f.Pid, f.Formato, f.Coppermine.Filepath, f.Coppermine.Filename})
 	}
-	slices.SortFunc(out, func(a, b fotoOriginale) int { return a.pid - b.pid })
 	return out, nil
 }
 
