@@ -97,7 +97,7 @@ Chi ha scattato la Foto: una persona o un ente, non necessariamente un utente de
 _Avoid_: uploader (chi carica può non essere l'Autore: vedi Contributore)
 
 **Contributore**:
-L'utente del forum che carica una Foto nella gallery. Può coincidere con l'Autore oppure no.
+L'Utente che carica una Foto nella gallery: un account del forum o un esterno entrato con il link via mail (ADR 0022). Può coincidere con l'Autore oppure no.
 _Avoid_: uploader, utente
 
 **Fonte**:
@@ -145,8 +145,15 @@ Una modifica proposta da un utente del forum a una Foto già pubblicata: valori 
 _Avoid_: modifica, suggerimento, segnalazione
 
 **Moderatore**:
-Un amministratore o moderatore del forum, autorizzato ad approvare, rifiutare e organizzare le Foto.
+Un Utente con il Permesso `moderate`, autorizzato ad approvare, rifiutare e organizzare le Foto. Oggi sono gli amministratori e i moderatori globali del forum.
 _Avoid_: admin, revisore
+
+**Gruppo**:
+Un insieme di Utenti con gli stessi Permessi, con un id e un nome scelti dall'admin. Ogni fornitore di identità traduce i suoi utenti in Gruppi: il forum dai gruppi phpBB, il link via mail con un Gruppo di default (ADR 0022).
+_Avoid_: ruolo
+
+**Permesso**:
+Una cosa che il codice permette di fare: `upload`, `upload_unmoderated`, `moderate`, `admin`. Sono fissi nel codice; le pagine controllano solo questi (ADR 0022).
 
 **Pubblicazione**:
 Il passaggio di una Proposta a Foto: commit dei metadati nel Repository dei contenuti e rigenerazione della Gallery pubblica.
