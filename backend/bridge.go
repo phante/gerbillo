@@ -5,7 +5,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -136,10 +135,13 @@ func (b *bridgeForum) chiedi(r *http.Request) *utente {
 	return u
 }
 
-func (b *bridgeForum) Accedi(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusUnauthorized)
-	fmt.Fprint(w, paginaBreve("Accedi", `Per entrare nel Backend <a href="`+template.HTMLEscapeString(b.login)+`">accedi al forum</a>.`))
+func (b *bridgeForum) invito(*http.Request) (string, bool) {
+	return `Per entrare nel Backend <a href="` + template.HTMLEscapeString(b.login) + `">accedi al forum</a>.`, true
+}
+
+func (b *bridgeForum) Accedi(w http.ResponseWriter, r *http.Request) {
+	testo, _ := b.invito(r)
+	pagina(w, http.StatusUnauthorized, "Accedi", testo)
 }
 
 // Esci dimentica la sessione del Backend, non quella del forum: alla prossima pagina del

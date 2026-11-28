@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -16,7 +17,7 @@ type ambiente struct{ mancanti []string }
 // serve è una variabile obbligatoria.
 func (a *ambiente) serve(nome string) string {
 	v := os.Getenv(nome)
-	if v == "" {
+	if v == "" && !slices.Contains(a.mancanti, nome) {
 		a.mancanti = append(a.mancanti, nome)
 	}
 	return v
