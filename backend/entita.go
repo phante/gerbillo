@@ -68,7 +68,7 @@ type entitaUnite struct {
 
 // leggiEntita unisce l'Indice delle Entità (facoltativo) e i file entita/<sezione>/<nome>.yaml
 // del Repository dei contenuti e delle cartelle del Livello di arricchimento (nell'anteprima
-// dati/arricchimento/entita/): fra i file vince il più specifico, fra file e Indice il sito.
+// testdata/arricchimento/entita/): fra i file vince il più specifico, fra file e Indice il sito.
 func leggiEntita(dir, indice string, l livelloArricchimento) (*entitaUnite, error) {
 	u := &entitaUnite{rimandi: map[string]string{}}
 	if indice != "" {

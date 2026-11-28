@@ -1,10 +1,10 @@
+# Dato di test, non fonte: il Livello di arricchimento vero sta nel Repository dei contenuti (#134).
 # Mappature manuali degli Album di Coppermine, decise in chat (G2, #10, #1, #38; ADR 0009, 0013).
 # Si scrive solo a mano: nessuno riscrive il file, quindi i commenti restano.
 # Una riga sostituisce in blocco l'abbinamento automatico sul nome (slug, tags, categories);
 # una riga senza slug vuol dire "nessuna Entità". Un album senza riga prende l'abbinamento
 # automatico, altrimenti la Mappatura della sua categoria. Il commento è il percorso Coppermine.
-# Nell'anteprima si applica con build -arricchimento dati/arricchimento; al rientro va
-# nel Repository dei contenuti, in arricchimento/mappature.yaml.
+# Nell'anteprima e negli e2e si applica con build -arricchimento testdata/arricchimento.
 
 album:
     6: # Dighe - Dams / Italia / Friuli Venezia-Giulia / Barcis - Vecchia diga (PN)

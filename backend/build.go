@@ -88,7 +88,7 @@ func build(args []string) error {
 	indice := fs.String("indice", "", "Indice delle Entità (JSON)")
 	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza link al sito")
 	dist := fs.String("dist", "dist", "cartella di uscita")
-	arr := fs.String("arricchimento", "", "cartella sovrapposta al Livello di arricchimento (anteprima: dati/arricchimento)")
+	arr := fs.String("arricchimento", "", "cartella sovrapposta al Livello di arricchimento (anteprima: testdata/arricchimento)")
 	dirContenuti := fs.String("contenuti", "", "Repository dei contenuti, al posto di quello della configurazione")
 	redazione := fs.String("redazione", "", "file in cui scrivere l'indice della redazione per il Backend (#49)")
 	var o opzioniBuild

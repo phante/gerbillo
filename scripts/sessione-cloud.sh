@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hook SessionStart: nelle sessioni cloud avvia MySQL e carica i dati di test di
-# Coppermine. MySQL lo installa il setup script dell'ambiente (docs/lavoro-remoto.md).
+# Coppermine. MySQL lo installa il setup script dell'ambiente cloud.
 [ "${CLAUDE_CODE_REMOTE:-}" = true ] || exit 0
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 dump=testdata/coppermine.sql.gz

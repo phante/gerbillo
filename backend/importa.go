@@ -47,7 +47,7 @@ func importa(args []string) error {
 	fs := flag.NewFlagSet("importa", flag.ExitOnError)
 	conf := fs.String("config", "gerbillo.toml", "file di configurazione TOML")
 	indice := fs.String("indice", "", "Indice delle Entità (JSON), per il rapporto sulla Mappatura")
-	arr := fs.String("arricchimento", "", "cartella sovrapposta al Livello di arricchimento (anteprima: dati/arricchimento)")
+	arr := fs.String("arricchimento", "", "cartella sovrapposta al Livello di arricchimento (anteprima: testdata/arricchimento)")
 	pVoc := fs.String("vocabolario", "", "vocabolario controllato (dati/vocabolario.yaml): rifiuta le categories che non conosce")
 	fs.Parse(args)
 	var c configImporta

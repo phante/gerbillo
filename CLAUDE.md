@@ -16,6 +16,6 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at repo root. See `docs/agents/do
 
 Regole Go per scrivere e rivedere il codice: `CODING_STANDARDS.md`.
 
-## Lavoro remoto
+## Anteprima e dati di test
 
-Nelle sessioni cloud valgono le decisioni di `docs/lavoro-remoto.md` (server non toccabile da remoto, `testdata/` pubblico, `gh api` al posto di `gh issue`/`gh pr`). Leggilo prima di lavorare.
+Anteprima dev, dati di test (`testdata/` pubblico) e setup del server: `docs/anteprima.md`.
