@@ -32,6 +32,7 @@
       {{if .Attivi}}<a class="link black-80 underline" href="foto/{{if .Sistemare}}?{{range $i, $s := .Sistemare}}{{if $i}}&amp;{{end}}s={{$s}}{{end}}{{end}}">Togli i filtri</a>{{end}}</div>
   </form>
 </details>
+{{with .DaAlbum}}<p class="ma0 mb2"><a class="link blue" href="{{.}}">Crea un'Entità da questo album</a></p>{{end}}
 {{if .FineCoda}}<p class="esito ok" role="status">Coda finita: le Foto di questo filtro sono passate tutte.</p>{{end}}
 {{template "freschezza" .}}
 <div x-data="selezione('{{.Filtro}}', {{.Totale}})" :class="modo && 'con-barra'">

@@ -43,9 +43,7 @@ func sincronizzazioneProva(t *testing.T) (*sincronizzazione, *coppermineFinta, *
 	return s.carica(), f, &builds
 }
 
-func quantiCommit(t *testing.T, s *sincronizzazione) int {
-	return len(strings.Split(strings.TrimSpace(gitLog(t, s.red.contenuti, "%h")), "\n"))
-}
+func quantiCommit(t *testing.T, s *sincronizzazione) int { return quantiCommitDi(t, s.red) }
 
 // #133: un giro senza cambiamenti non fa commit né build.
 func TestSincronizzaSenzaCambiamenti(t *testing.T) {

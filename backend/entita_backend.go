@@ -55,7 +55,8 @@ type schedaEntita struct {
 	Stato, Regione, Provincia, Punto  string
 	Alias                             string // uno per riga
 	Proposte                          []propostaArea
-	Modificabile                      bool // solo le Entità della Gallery
+	Modificabile                      bool         // solo le Entità della Gallery
+	AltreGallery                      []rigaEntita // per «Unisci» (#71)
 	Foto                              int
 	Errore, Salvato, Avviso, Pubblica string
 }
@@ -101,6 +102,8 @@ func (r *redazione) paginaEntita(w http.ResponseWriter, req *http.Request) {
 		r.creaEntita(w, req)
 	case resto == "simili":
 		r.simili(w, req)
+	case resto == "da-album":
+		r.daAlbum(w, req)
 	case slugValido(resto):
 		r.schedaEntita(w, req, resto)
 	default:
@@ -175,8 +178,10 @@ func (r *redazione) leggiFileEntita(slug string) (*fileEntitaGallery, error) {
 }
 
 // scriviEntita scrive il file e ne fa il commit; chi la chiama tiene r.salvataggio.
+func yamlDi(f *fileEntitaGallery) ([]byte, error) { return yaml.Marshal(f) }
+
 func (r *redazione) scriviEntita(slug string, f *fileEntitaGallery, msg string, u *utente) error {
-	b, err := yaml.Marshal(f)
+	b, err := yamlDi(f)
 	if err != nil {
 		return err
 	}
@@ -285,7 +290,17 @@ func (r *redazione) schedaEntita(w http.ResponseWriter, req *http.Request, slug 
 		}
 	}
 	if req.Method == http.MethodPost && c.Modificabile {
+		if r.azioneEntita(w, req, slug) {
+			return
+		}
 		r.salvaEntita(req, slug, f, &c)
+	}
+	if c.Modificabile {
+		for _, x := range u.idx {
+			if x.Draft && x.Slug != slug {
+				c.AltreGallery = append(c.AltreGallery, rigaEntita{Slug: x.Slug, Nome: x.Title})
+			}
+		}
 	}
 	if f != nil && c.Modificabile {
 		c.Nome, c.Stato, c.Regione, c.Provincia = f.Title, f.Geolocation.Stato, f.Geolocation.Regione, f.Geolocation.Provincia
