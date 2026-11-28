@@ -9,7 +9,7 @@ import (
 
 func TestSuggerimenti(t *testing.T) {
 	r := redazioneConIndice(t)
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.suggerimenti)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.suggerimenti)
 	chiedi := func(u string) []suggerimento {
 		w := httptest.NewRecorder()
 		h(w, httptest.NewRequest("GET", u, nil))

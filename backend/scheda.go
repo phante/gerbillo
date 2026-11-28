@@ -160,7 +160,7 @@ func (r *redazione) testataDi(pub *fotoPubblicata) testata {
 		t.Caricata = d.In(roma).Format("02/01/2006 15:04")
 	}
 	if c := pub.Contributore; c != nil {
-		t.Contributore = fmt.Sprintf("%s (%d)", c.Nome, c.ID)
+		t.Contributore = fmt.Sprintf("%s (%s)", c.Nome, c.ID)
 	}
 	if idx := r.indiceCorrente(); idx.perPid != nil {
 		if i, ok := idx.perPid[pub.Pid]; ok {

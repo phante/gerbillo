@@ -1,0 +1,23 @@
+# Dato di test: i Gruppi di Gerbillo per i test e l'anteprima (ADR 0022, #140). Replica le
+# regole di ADR 0016. Quello vero sta in /var/lib/gerbillo/<istanza>/users/groups.yaml, e si
+# controlla con «gerbillo verifica-gruppi <file>» prima di sostituirlo.
+# forum_groups sono i group_id di phpBB: 2 REGISTERED, 4 GLOBAL_MODERATORS, 5 ADMINISTRATORS,
+# 7 NEWLY_REGISTERED; 8 è un id finto per Gallery unlimited.
+- id: 1
+  name: Utenti del forum
+  permissions: [upload]
+  forum_groups: [2, 7]
+  # Per i fornitori senza gruppi propri, come il link via mail: con la coda.
+  default: true
+- id: 2
+  name: Gallery unlimited
+  permissions: [upload, upload_unmoderated]
+  forum_groups: [8]
+- id: 3
+  name: Moderatori
+  permissions: [upload, moderate]
+  forum_groups: [4]
+- id: 4
+  name: Amministratori
+  permissions: [upload, moderate, admin]
+  forum_groups: [5]

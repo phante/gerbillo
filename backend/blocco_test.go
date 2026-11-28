@@ -12,7 +12,7 @@ import (
 
 func TestModificaInBlocco(t *testing.T) {
 	r := redazioneConIndice(t)
-	admin := &utente{ID: 2, Nome: "admin"}
+	admin := &utente{ID: "forum:2", Nome: "admin"}
 	v := url.Values{"togli.tags": {"da-collegare"}, "aggiungi.slug": {"dighe/vajont"}, "modo.fonte": {"imposta"}, "valore.fonte": {"Archivio"}}
 	m := leggiModificaBlocco(v)
 	// 4 e 5 sono da collegare, 1 ha già lo slug ma non la Fonte.
@@ -61,7 +61,7 @@ func TestModificaInBlocco(t *testing.T) {
 // Oltre 500 Foto la conferma chiede di scrivere il numero.
 func TestBloccoConfermaEsplicita(t *testing.T) {
 	r := redazioneConIndice(t)
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.blocco)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.blocco)
 	molti := make([]string, 501)
 	for i := range molti {
 		molti[i] = strconv.Itoa(100000 + i) // pid inesistenti: bastano per la soglia

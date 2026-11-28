@@ -109,7 +109,7 @@ func TestConverti(t *testing.T) {
 	atteso := `authors:
     - Mario Rossi
 contributore:
-    id: 25
+    id: forum:25
     nome: utente
 coppermine:
     aid: 3

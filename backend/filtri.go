@@ -48,7 +48,7 @@ var dimensioni = []dimensione{
 		if x.Contributore == nil {
 			return nil
 		}
-		return [][2]string{{strconv.Itoa(x.Contributore.ID), x.Contributore.Nome}}
+		return [][2]string{{x.Contributore.ID, x.Contributore.Nome}}
 	}},
 	{"au", "Autore", func(x *fotoIndice, _ func(string) string) [][2]string { return uguali(x.Autori) }},
 	{"f", "Formato", func(x *fotoIndice, _ func(string) string) [][2]string {

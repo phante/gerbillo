@@ -17,29 +17,23 @@ import (
 	"strings"
 )
 
-// utente è chi fa la richiesta. I gruppi hanno i nomi di phpBB.
+// utente è chi fa la richiesta (ADR 0022): id <fornitore>:<id>, i nomi dei suoi Gruppi e i
+// Permessi che gli danno. Le pagine controllano solo i Permessi.
 type utente struct {
-	ID     int
-	Nome   string
-	Gruppi []string
+	ID       string // forum:25, mail:<ULID>
+	Nome     string
+	Email    string // dal bridge; mai nei contenuti né nei log
+	Gruppi   []string
+	Permessi []string
 }
 
-// Gruppi phpBB. I Moderatori sono gli amministratori e i moderatori globali del forum.
-const (
-	gruppoAdmin      = "ADMINISTRATORS"
-	gruppoModeratori = "GLOBAL_MODERATORS"
-	gruppoRegistrati = "REGISTERED"
-	gruppoNuovi      = "NEWLY_REGISTERED"
-	gruppoUnlimited  = "Gallery unlimited"
-)
+func (u *utente) ha(permesso string) bool { return u != nil && slices.Contains(u.Permessi, permesso) }
 
 // Moderatore dice se l'utente può approvare, rifiutare e organizzare le Foto.
-func (u *utente) Moderatore() bool {
-	return slices.Contains(u.Gruppi, gruppoAdmin) || slices.Contains(u.Gruppi, gruppoModeratori)
-}
+func (u *utente) Moderatore() bool { return u.ha(permessoModerate) }
 
-// Admin dice se l'utente è un amministratore del forum: per le azioni sull'intera Gallery.
-func (u *utente) Admin() bool { return u != nil && slices.Contains(u.Gruppi, gruppoAdmin) }
+// Admin dice se l'utente ha le azioni sull'intera Gallery.
+func (u *utente) Admin() bool { return u.ha(permessoAdmin) }
 
 // utenteCorrente riconosce chi fa una richiesta.
 type utenteCorrente interface {
@@ -116,7 +110,7 @@ func esci(uc utenteCorrente) http.HandlerFunc {
 // riavvio e si usa quante volte serve: l'anteprima di Telegram che lo apre non lo consuma. Chi lo
 // apre riceve il cookie di accesso e sceglie con chi entrare, tra gli utentiAnteprima.
 const (
-	idAdminAnteprima = 2 // in phpBB l'admin creato all'installazione ha user_id 2
+	idAdminAnteprima = "2" // in phpBB l'admin creato all'installazione ha user_id 2
 	// cookieAccesso porta il token: è il segreto dell'anteprima.
 	cookieAccesso = "gerbillo_accesso"
 	// cookieAnteprima dice chi si è scelto. Non è segreto: il token dà già tutti gli utenti.
@@ -124,36 +118,42 @@ const (
 	campoAnteprima  = "anteprima_utente"
 )
 
-// utentiAnteprima sono gli utenti tra cui scegliere, nell'ordine della pagina.
+// utentiAnteprima sono gli utenti di prova tra cui scegliere, nell'ordine della pagina. Hanno i
+// group_id di phpBB, tradotti in Gruppi con groups.yaml come quelli del bridge: 2 REGISTERED,
+// 4 GLOBAL_MODERATORS, 5 ADMINISTRATORS, 7 NEWLY_REGISTERED; 8 è Gallery unlimited nei dati di
+// test (testdata/users/groups.yaml).
 var utentiAnteprima = []struct {
 	chiave, etichetta string
-	u                 utente
+	id, nome          string
+	forum             []int
 }{
-	{"admin", "Amministratore", utente{ID: idAdminAnteprima, Nome: "admin", Gruppi: []string{gruppoAdmin, gruppoRegistrati}}},
-	{"moderatore", "Moderatore", utente{ID: 3, Nome: "moderatore", Gruppi: []string{gruppoModeratori, gruppoRegistrati}}},
-	{"unlimited", "Gallery unlimited", utente{ID: 4, Nome: "unlimited", Gruppi: []string{gruppoRegistrati, gruppoUnlimited}}},
-	{"nuovo", "Utente nuovo", utente{ID: 5, Nome: "nuovo", Gruppi: []string{gruppoRegistrati, gruppoNuovi}}},
+	{"admin", "Amministratore", "forum:" + idAdminAnteprima, "admin", []int{5, 2}},
+	{"moderatore", "Moderatore", "forum:3", "moderatore", []int{4, 2}},
+	{"unlimited", "Utente senza coda", "forum:4", "unlimited", []int{2, 8}},
+	{"nuovo", "Utente nuovo", "forum:5", "nuovo", []int{2, 7}},
 }
 
 // utenteScelto è l'utente di utentiAnteprima con quella chiave, nil se non c'è.
-func utenteScelto(chiave string) *utente {
+func (l *linkAnteprima) utenteScelto(chiave string) *utente {
 	for _, s := range utentiAnteprima {
 		if s.chiave == chiave {
-			u := s.u
-			return &u
+			return nuovoUtente(s.id, s.nome, l.gruppi.diForum(s.forum))
 		}
 	}
 	return nil
 }
 
-type linkAnteprima struct{ token string }
+type linkAnteprima struct {
+	token  string
+	gruppi gruppiUtenti
+}
 
 // nuovoLinkAnteprima genera il token e manda il link su Telegram. base è l'URL pubblico del
 // Backend senza admin/ (GERBILLO_URL), per esempio https://dev.progettodighe.it/gerbillo/.
-func nuovoLinkAnteprima(base string) *linkAnteprima {
+func nuovoLinkAnteprima(base string, g gruppiUtenti) *linkAnteprima {
 	b := make([]byte, 24)
 	rand.Read(b) // crypto/rand: non restituisce errori (Go 1.24)
-	l := &linkAnteprima{token: base64.RawURLEncoding.EncodeToString(b)}
+	l := &linkAnteprima{token: base64.RawURLEncoding.EncodeToString(b), gruppi: g}
 	link := base + "admin/accedi?t=" + l.token
 	msg := fmt.Sprintf("Gerbillo dev %s@%s\n<a href=\"%s\">Entra nel Backend</a>\nvale fino al prossimo riavvio",
 		template.HTMLEscapeString(branch), commit, template.HTMLEscapeString(link))
@@ -198,7 +198,7 @@ func (l *linkAnteprima) Utente(r *http.Request) *utente {
 	if err != nil {
 		return nil
 	}
-	return utenteScelto(c.Value)
+	return l.utenteScelto(c.Value)
 }
 
 // Accedi rimanda al link di Telegram, poi chiede con chi entrare. La scelta torna alla stessa pagina.
@@ -209,7 +209,7 @@ func (l *linkAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, paginaBreve("Accedi", `Per entrare apri il link di accesso che arriva su Telegram.`))
 		return
 	}
-	if scelta := r.PostFormValue(campoAnteprima); r.Method == http.MethodPost && utenteScelto(scelta) != nil {
+	if scelta := r.PostFormValue(campoAnteprima); r.Method == http.MethodPost && l.utenteScelto(scelta) != nil {
 		http.SetCookie(w, &http.Cookie{Name: cookieAnteprima, Value: scelta, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		rimanda(w, "?"+r.URL.RawQuery) // relativo: dietro nginx il Backend non vede /gerbillo/
 		return

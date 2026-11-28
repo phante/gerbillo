@@ -55,7 +55,7 @@ func rotteRegistrate(t *testing.T) []string {
 // Moderatore e rifiuta un POST da un altro sito (#92).
 func TestPermessiRotte(t *testing.T) {
 	rotte := rotteRegistrate(t)
-	moderatore := &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}
+	moderatore := &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}
 	for _, red := range []*redazione{redazioneProva(t), nil} {
 		for _, caso := range []struct {
 			nome   string
@@ -65,7 +65,7 @@ func TestPermessiRotte(t *testing.T) {
 			atteso int
 		}{
 			{"ospite", nil, "GET", "", http.StatusUnauthorized},
-			{"senza permessi", &utente{ID: 3, Nome: "utente"}, "GET", "", http.StatusForbidden},
+			{"senza permessi", &utente{ID: "forum:3", Nome: "utente"}, "GET", "", http.StatusForbidden},
 			{"POST da un altro sito", moderatore, "POST", "cross-site", http.StatusForbidden},
 		} {
 			mux := http.NewServeMux()
@@ -93,7 +93,7 @@ func TestPermessiRotte(t *testing.T) {
 func TestPagineSenzaCodiceEsterno(t *testing.T) {
 	r := redazioneConIndice(t)
 	mux := http.NewServeMux()
-	rotteBackend(mux, &utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r)
+	rotteBackend(mux, &utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r)
 	esterno := regexp.MustCompile(`<(script|link)[^>]*(src|href)="(https?:)?//`)
 	for _, p := range []string{"/admin/", "/admin/foto/", "/admin/foto/1", "/admin/foto/2", "/admin/operazioni"} {
 		w := httptest.NewRecorder()

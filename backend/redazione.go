@@ -387,7 +387,7 @@ func (r *redazione) prepara(st *strati, idx []entita, pid string, modifica func(
 // autoreCommit è l'autore git di una modifica: il nome dell'utente del forum, con un
 // indirizzo che non esiste (.invalid) ma che porta il suo user_id.
 func autoreCommit(u *utente) string {
-	return fmt.Sprintf("%s <utente-%d@gerbillo.invalid>", u.Nome, u.ID)
+	return fmt.Sprintf("%s <utente-%s@gerbillo.invalid>", u.Nome, strings.ReplaceAll(u.ID, ":", "-"))
 }
 
 func metti(m map[string]any, percorso []string, v any) {

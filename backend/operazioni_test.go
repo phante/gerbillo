@@ -10,8 +10,8 @@ import (
 
 func TestOperazioniEAnnulla(t *testing.T) {
 	r := redazioneProva(t)
-	admin := &utente{ID: 2, Nome: "admin"}
-	mod := &utente{ID: 8, Nome: "mod"}
+	admin := &utente{ID: "forum:2", Nome: "admin"}
+	mod := &utente{ID: "forum:8", Nome: "mod"}
 	cambia := func(pid string, campo, v string) {
 		m := moduloDi(t, r, pid)
 		m[campo] = v
@@ -37,7 +37,7 @@ func TestOperazioniEAnnulla(t *testing.T) {
 	if ops[0].Tipo != "Annullamento" || ops[0].Autore != "mod" || ops[2].AnnullataDa != ops[0].Hash || ops[2].Annullabile() {
 		t.Errorf("dopo l'annullamento: %+v", ops)
 	}
-	if gitLog(t, r.contenuti, "%an <%ae>") != "mod <utente-8@gerbillo.invalid>" {
+	if gitLog(t, r.contenuti, "%an <%ae>") != "mod <utente-forum-8@gerbillo.invalid>" {
 		t.Errorf("autore del revert: %s", gitLog(t, r.contenuti, "%an <%ae>"))
 	}
 	// Se una Foto è cambiata dopo, non si annulla e si dice quale.
