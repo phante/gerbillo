@@ -252,6 +252,7 @@ type corpoFoto struct {
 	Licenza                                       voce
 	Link, LinkBreve                               string
 	Modifica                                      string // la scheda nel Backend, per i Moderatori (#58)
+	Correzione                                    string // «Segnala una correzione» nel Backend (#45)
 	Contributore                                  *voce
 	Tags                                          []string
 	Categorie                                     []voce // le pagine della Vista per Categoria (#73)
@@ -567,6 +568,7 @@ func (b *builder) paginaFoto(f *fotoPubblicata, casa voce) error {
 	}
 	c.Documento = b.documento(f)
 	c.Modifica = b.base + "admin/foto/" + pid
+	c.Correzione = b.base + "admin/correzioni/nuova?pid=" + pid
 	if t, err := time.Parse(time.RFC3339, f.Date); err == nil {
 		c.Caricata = t.Format("02/01/2006")
 	}

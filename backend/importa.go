@@ -418,6 +418,12 @@ func converti(d *datiCoppermine, impronta func(percorso string) (string, error))
 // registra fa il commit di percorso nel Repository dei contenuti, che è solo locale.
 // autore ("Nome <email>") è chi ha fatto la modifica; il committer è sempre gerbillo.
 func registra(dir, percorso, msg, autore string) error {
+	return registraCome(dir, percorso, msg, autore, "")
+}
+
+// registraCome è registra con un committer diverso da gerbillo («Nome <email>»): per una
+// Correzione approvata, l'autore è chi l'ha proposta e il committer il Moderatore (ADR 0016).
+func registraCome(dir, percorso, msg, autore, committer string) error {
 	git := func(a ...string) *exec.Cmd {
 		c := comandoGit(dir, a...)
 		c.Stderr = os.Stderr
@@ -439,7 +445,11 @@ func registra(dir, percorso, msg, autore string) error {
 	if autore != "" {
 		a = append(a, "--author", autore)
 	}
-	return git(a...).Run()
+	c := git(a...)
+	if nome, email, ok := strings.Cut(strings.TrimSuffix(committer, ">"), " <"); ok {
+		c.Env = append(os.Environ(), "GIT_COMMITTER_NAME="+nome, "GIT_COMMITTER_EMAIL="+email)
+	}
+	return c.Run()
 }
 
 // cella rende un testo libero sicuro dentro una tabella Markdown.

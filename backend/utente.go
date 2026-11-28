@@ -69,6 +69,24 @@ func soloModeratore(uc utenteCorrente, h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// conPermesso protegge le pagine che richiedono un Permesso, come upload per le Correzioni (#45).
+func conPermesso(uc utenteCorrente, permesso string, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u := uc.Utente(r)
+		switch {
+		case u == nil:
+			uc.Accedi(w, r)
+		case !u.ha(permesso):
+			nonModeratore(w, r, u)
+		default:
+			if u.Moderatore() {
+				segnalaModeratore(w)
+			}
+			h(w, r.WithContext(context.WithValue(r.Context(), chiaveUtente{}, u)))
+		}
+	}
+}
+
 // nonModeratore dice con chi si è entrati e offre di uscire: nell'anteprima serve a cambiare utente.
 func nonModeratore(w http.ResponseWriter, r *http.Request, u *utente) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

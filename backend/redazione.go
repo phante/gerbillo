@@ -107,6 +107,8 @@ type redazione struct {
 
 	nominatim *nominatim // nil: le aree delle Entità non si propongono (#62)
 
+	correzioni *archivioCorrezioni // nil senza GERBILLO_STATE: niente Correzioni (#45)
+
 	mu              sync.Mutex
 	inCorso, ancora bool
 	ultimo          *esitoBuild // nil finché non finisce il primo build
@@ -233,13 +235,17 @@ func (f fileNuovo) scrivi(contenuti string) error {
 // scriviERegistra scrive i file e ne fa un commit solo. A un errore riporta i file com'erano
 // e svuota l'indice di percorso: niente resta attivo senza commit, né finisce nel commit dopo (#87).
 func (r *redazione) scriviERegistra(file []fileNuovo, percorso, msg, autore string) error {
+	return r.scriviERegistraCome(file, percorso, msg, autore, "")
+}
+
+func (r *redazione) scriviERegistraCome(file []fileNuovo, percorso, msg, autore, committer string) error {
 	err := func() error {
 		for _, f := range file {
 			if err := f.scrivi(r.contenuti); err != nil {
 				return err
 			}
 		}
-		return registra(r.contenuti, percorso, msg, autore)
+		return registraCome(r.contenuti, percorso, msg, autore, committer)
 	}()
 	if err == nil {
 		return nil
@@ -770,6 +776,9 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
 		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
 		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTI")), nominatim: nominatimDaAmbiente()}
+	if s := os.Getenv("GERBILLO_STATE"); s != "" {
+		r.correzioni = &archivioCorrezioni{dir: filepath.Join(s, "correzioni")}
+	}
 	if err := r.caricaIndice(); err != nil {
 		log.Printf("indice della redazione: %v", err)
 	}

@@ -145,6 +145,10 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mod := func(h http.HandlerFunc) http.Handler {
 		return http.NewCrossOriginProtection().Handler(soloModeratore(uc, h))
 	}
+	// Le pagine per chi propone (#45): basta il Permesso upload.
+	conUpload := func(h http.HandlerFunc) http.Handler {
+		return http.NewCrossOriginProtection().Handler(conPermesso(uc, permessoUpload, h))
+	}
 	// /admin senza barra: il ServeMux di Go rimanderebbe a /admin/ con un percorso assoluto,
 	// e dietro nginx si perderebbe il prefisso /gerbillo/ dell'anteprima.
 	mux.HandleFunc("/admin", conBarra)
@@ -173,7 +177,7 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.Handle("/admin/foto/", mod(red.foto))
 	mux.Handle("/admin/ricalcola", mod(red.ricalcola))
 	mux.Handle("/admin/datazione", mod(datazione))
-	mux.Handle("/admin/suggerimenti/", mod(red.suggerimenti))
+	mux.Handle("/admin/suggerimenti/", conUpload(red.suggerimenti)) // anche per «Segnala una correzione»
 	mux.Handle("/admin/punto", mod(punto))
 	mux.Handle("/admin/blocco", mod(red.blocco))
 	mux.Handle("/admin/blocco/", mod(red.blocco))
@@ -181,4 +185,8 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.Handle("/admin/operazioni/", mod(red.paginaOperazioni))
 	mux.HandleFunc("/admin/entita", conBarra)
 	mux.Handle("/admin/entita/", mod(red.paginaEntita))
+	if red.correzioni != nil {
+		mux.HandleFunc("/admin/correzioni", conBarra)
+		mux.Handle("/admin/correzioni/", conUpload(red.paginaCorrezioni))
+	}
 }
