@@ -129,6 +129,16 @@ func serve() error {
 	} else if s != nil {
 		go s.gira(ogni)
 	}
+	// Ogni giorno: riepilogo della coda delle Correzioni all'admin, e account cancellati (#46).
+	if red != nil && red.correzioni != nil {
+		var my *configMySQL
+		if os.Getenv("GERBILLO_MYSQL_USER") != "" {
+			var b ambiente
+			cm := leggiConfigMySQL(&b)
+			my = &cm
+		}
+		go red.ogniGiorno(my, c.mail)
+	}
 	mux := http.NewServeMux()
 	// Nell'anteprima la Gallery pubblica generata in CI sta nell'immagine (ADR 0011, 0012);
 	// quella rigenerata dopo una modifica (#43) ha i soli file cambiati, e vince.

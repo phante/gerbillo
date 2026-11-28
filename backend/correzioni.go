@@ -138,6 +138,12 @@ func (r *redazione) proponi(pid string, modulo map[string]string, nota string, u
 		_, err := r.salva(pid, r.impronta(pid), nuovi, u)
 		return true, err
 	}
+	// Antispam (#46): al massimo maxCorrezioniAperte aperte per utente.
+	if n, err := r.aperteDi(u.ID); err != nil {
+		return false, err
+	} else if n >= maxCorrezioniAperte {
+		return false, fmt.Errorf("hai già %d Correzioni aperte: aspetta che un Moderatore le guardi", n)
+	}
 	c := &correzione{ID: nuovoULID(time.Now()), Pid: pid, Stato: statoAperta, Creata: time.Now(), Campi: campi, Nota: strings.TrimSpace(nota)}
 	c.Autore.ID, c.Autore.Nome = u.ID, u.Nome
 	r.correzioni.mu.Lock()
@@ -240,8 +246,12 @@ func (r *redazione) coda() ([]fotoInCoda, error) {
 func (r *redazione) paginaCorrezioni(w http.ResponseWriter, req *http.Request) {
 	u := utenteDi(req)
 	resto := strings.Trim(strings.TrimPrefix(req.URL.Path, "/admin/correzioni"), "/")
-	if resto == "nuova" {
+	switch resto {
+	case "nuova":
 		r.nuovaCorrezione(w, req)
+		return
+	case "mie":
+		r.mie(w, req)
 		return
 	}
 	if !u.Moderatore() {
@@ -254,7 +264,9 @@ func (r *redazione) paginaCorrezioni(w http.ResponseWriter, req *http.Request) {
 			http.NotFound(w, req)
 			return
 		}
-		if req.PostFormValue("azione") == "rifiuta" {
+		if req.PostFormValue("azione") == "rifiuta-tutte" {
+			_, err = r.rifiutaTutte(c.Autore.ID, strings.TrimSpace(req.PostFormValue("motivo")+" "+req.PostFormValue("motivo_libero")), u.Nome)
+		} else if req.PostFormValue("azione") == "rifiuta" {
 			err = r.rifiuta(c, strings.TrimSpace(req.PostFormValue("motivo")+" "+req.PostFormValue("motivo_libero")), u)
 		} else {
 			valori := map[string]string{}

@@ -2,7 +2,7 @@
      coda salva subito; gli altri mandano una Correzione che guarda un Moderatore. */}}
 {{define "correzione"}}{{template "testa" .}}
 {{with .Corpo}}
-<p class="nota mt0"><a class="link blue" href="../f/{{.Pid}}/">{{.Titolo}}</a></p>
+<p class="nota mt0"><a class="link blue" href="../f/{{.Pid}}/">{{.Titolo}}</a> · <a class="link blue" href="correzioni/mie">Le mie Correzioni</a></p>
 {{if .Errore}}<p class="esito errore" role="alert">{{.Errore}}</p>{{end}}
 {{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>{{end}}
 <form class="modulo" method="post" action="correzioni/nuova?pid={{.Pid}}">
@@ -28,7 +28,7 @@
 {{range .Foto}}<section class="riquadro">
   <h2 class="f5 mt0"><a class="link blue" href="foto/{{.Pid}}">{{if .Titolo}}{{.Titolo}}{{else}}Foto {{.Pid}}{{end}}</a> <span class="nota">{{.Pid}}</span></h2>
   {{range .Correzioni}}<form class="modulo correzione" method="post" action="correzioni/{{.ID}}">
-    <p class="nota mt0">Da {{.Autore.Nome}} · {{.Creata.Format "02/01 15:04"}}{{if .Nota}} · «{{.Nota}}»{{end}}</p>
+    <p class="nota mt0">Da {{.Autore.Nome}} · {{.Creata.Format "02/01 15:04"}}{{if .Nota}} · «{{.Nota}}»{{end}}{{if .AggiungeURL}} <span class="segno">aggiunge un URL</span>{{end}}</p>
     {{range .Campi}}<div class="campo">
       <label><input type="checkbox" name="approva" value="{{.Chiave}}" checked> {{.Etichetta}}</label>
       <p class="nota mv1">Prima: {{if .Da}}{{.Da}}{{else}}(vuoto){{end}}</p>
@@ -40,8 +40,18 @@
       <select name="motivo" aria-label="Motivo del rifiuto"><option value="">senza motivo</option>{{range $m}}<option>{{.}}</option>{{end}}</select>
       <input name="motivo_libero" placeholder="altro motivo" aria-label="Motivo libero">
       <button class="pulsante pulsante-secondario" name="azione" value="rifiuta">Rifiuta</button>
+      <button class="pulsante pulsante-secondario" name="azione" value="rifiuta-tutte">Rifiuta tutte le aperte di {{.Autore.Nome}}</button>
     </div>
   </form>{{end}}
 </section>{{else}}<p>Nessuna Correzione in coda.</p>{{end}}
 {{end}}
+{{template "piede" .}}{{end}}
+
+{{/* «Le mie Correzioni» (#46): stato e motivo del rifiuto. */}}
+{{define "mie-correzioni"}}{{template "testa" .}}
+{{range .Corpo}}<article class="riquadro">
+  <p class="ma0"><a class="link blue" href="../f/{{.Pid}}/">Foto {{.Pid}}</a> · {{.Creata.Format "02/01/2006"}} ·
+    <b>{{.Stato}}</b>{{if .Motivo}}: {{.Motivo}}{{end}}</p>
+  <p class="nota mv1">{{range $k, $v := .Campi}}{{$k}} → «{{$v.A}}» {{end}}</p>
+</article>{{else}}<p>Nessuna Correzione.</p>{{end}}
 {{template "piede" .}}{{end}}
