@@ -133,7 +133,7 @@ func TestRottaAccedi(t *testing.T) {
 	for _, c := range []struct {
 		uc     utenteCorrente
 		codice int
-	}{{nuovoBridge("http://127.0.0.1:1/", ""), http.StatusUnauthorized}, {&linkAnteprima{token: "x"}, http.StatusSeeOther}} {
+	}{{nuovoBridge("http://127.0.0.1:1/", "", "phpbb3_x"), http.StatusUnauthorized}, {&linkAnteprima{token: "x"}, http.StatusSeeOther}} {
 		mux := http.NewServeMux()
 		rotteBackend(mux, c.uc, nil)
 		w := httptest.NewRecorder()
