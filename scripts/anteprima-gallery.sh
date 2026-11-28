@@ -23,15 +23,15 @@ indirizzo = "$indirizzo"
 EOF
 g() { "$lavoro/gerbillo" "$@"; }
 g indice-entita -sito testdata/sito > "$lavoro/indice.json"
-# dati/arricchimento/ fa da Livello di arricchimento finché non c'è il rientro (#38, #39).
-g importa -config "$lavoro/gerbillo.toml" -indice "$lavoro/indice.json" -arricchimento dati/arricchimento -vocabolario dati/vocabolario.yaml
+# testdata/arricchimento/ fa da Livello di arricchimento dei dati di test (#38, #39, #134).
+g importa -config "$lavoro/gerbillo.toml" -indice "$lavoro/indice.json" -arricchimento testdata/arricchimento -vocabolario dati/vocabolario.yaml
 # Nell'anteprima nginx serve la Gallery sotto /gerbillo/ e toglie il prefisso.
 opzioni=(-base /gerbillo/ -media https://progettodighe.it/gallery/albums/ -striscia "$striscia")
-g build -config "$lavoro/gerbillo.toml" -indice "$lavoro/indice.json" -arricchimento dati/arricchimento -dist dist \
+g build -config "$lavoro/gerbillo.toml" -indice "$lavoro/indice.json" -arricchimento testdata/arricchimento -dist dist \
   -redazione "$lavoro/redazione.json" "${opzioni[@]}"
 # Il Backend rifà lo stesso build dopo ogni modifica: stessi dati, stesse opzioni (una per riga).
 rm -rf seme && mkdir seme
 cp -R "$lavoro/contenuti/importazione" "$lavoro/indice.json" "$lavoro/redazione.json" seme/
-cp -R dati/arricchimento seme/arricchimento
+cp -R testdata/arricchimento seme/arricchimento
 cp dati/vocabolario.yaml seme/
 printf '%s\n' "${opzioni[@]}" > seme/build.args

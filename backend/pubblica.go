@@ -71,7 +71,7 @@ type contenuti struct {
 }
 
 // livelloArricchimento sono le cartelle del Livello di arricchimento, dalla più specifica:
-// prima quella di -arricchimento (nell'anteprima dati/arricchimento/, #38, #39), poi
+// prima quella di -arricchimento (nell'anteprima testdata/arricchimento/, #38, #39), poi
 // arricchimento/ del Repository dei contenuti. Si sovrappongono file per file.
 type livelloArricchimento []string
 

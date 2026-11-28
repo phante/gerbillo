@@ -695,7 +695,7 @@ func (r *redazione) ricalcola(w http.ResponseWriter, req *http.Request) {
 }
 
 // redazioneAnteprima prepara la modifica diretta nell'anteprima (ADR 0011). L'immagine ha in
-// seme/ l'Importazione dei dati di test, l'Indice delle Entità, dati/arricchimento e gli
+// seme/ l'Importazione dei dati di test, l'Indice delle Entità, testdata/arricchimento e gli
 // argomenti del build della CI. All'avvio il Backend crea in /tmp un Repository dei
 // contenuti con il solo Livello di arricchimento (l'Importazione resta nell'immagine), e i
 // build scrivono in /tmp solo i file diversi dalla Gallery dell'immagine. Senza seme/
@@ -719,11 +719,11 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 			if err := os.Rename(semeEntita, filepath.Join(contenuti, "entita")); err != nil {
 				return nil, err
 			}
-			if err := registra(contenuti, "entita", "anteprima: Entità da dati/arricchimento/entita", ""); err != nil {
+			if err := registra(contenuti, "entita", "anteprima: Entità da testdata/arricchimento/entita", ""); err != nil {
 				return nil, err
 			}
 		}
-		if err := registra(contenuti, "arricchimento", "anteprima: Livello di arricchimento da dati/arricchimento", ""); err != nil {
+		if err := registra(contenuti, "arricchimento", "anteprima: Livello di arricchimento da testdata/arricchimento", ""); err != nil {
 			return nil, err
 		}
 	}
