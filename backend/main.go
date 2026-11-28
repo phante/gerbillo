@@ -32,12 +32,14 @@ var roma, _ = time.LoadLocation("Europe/Rome")
 var avvio = time.Now()
 
 // comandi sono i sottocomandi oltre a serve. importa si aggiunge solo con -tags migrazione.
-var comandi = map[string]func([]string) error{"indice-entita": indiceEntita, "varianti": generaVarianti, "build": build}
+var comandi = map[string]func([]string) error{"indice-entita": indiceEntita, "varianti": generaVarianti, "build": build,
+	"verifica-gruppi": verificaGruppi}
 
 func main() {
 	if len(os.Args) >= 2 && comandi[os.Args[1]] != nil {
 		if err := comandi[os.Args[1]](os.Args[2:]); err != nil {
-			log.Fatal(err)
+			fmt.Fprintln(os.Stderr, err) // senza data: verifica-gruppi stampa un errore per riga
+			os.Exit(1)
 		}
 		return
 	}
@@ -47,7 +49,8 @@ func main() {
 		os.Exit(2)
 	}
 	if err := serve(); err != nil {
-		log.Fatal(err)
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
 
@@ -59,6 +62,8 @@ type configServe struct {
 	bridge, forumLogin, forumCookie, url string
 	// Con seme c'è la modifica diretta dell'anteprima (#43).
 	seme, contenuti, modifiche, redazione string
+	// Gruppi da groups.yaml in GERBILLO_USERS (ADR 0022, #140): un file sbagliato ferma l'avvio.
+	gruppi gruppiUtenti
 }
 
 func leggiConfigServe() (configServe, error) {
@@ -73,7 +78,12 @@ func leggiConfigServe() (configServe, error) {
 	if c.seme != "" {
 		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_DIST_MODIFICHE"), a.serve("GERBILLO_REDAZIONE")
 	}
-	return c, a.errore()
+	g, err := gruppiDaAmbiente(&a)
+	if err := a.errore(); err != nil {
+		return c, err
+	}
+	c.gruppi = g
+	return c, err
 }
 
 func serve() error {
@@ -83,9 +93,9 @@ func serve() error {
 	}
 	var uc utenteCorrente
 	if c.bridge != "" {
-		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie)
+		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
 	} else {
-		uc = nuovoLinkAnteprima(c.url)
+		uc = nuovoLinkAnteprima(c.url, c.gruppi)
 	}
 	var red *redazione
 	if c.seme != "" {

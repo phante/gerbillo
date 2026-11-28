@@ -1,6 +1,8 @@
 <?php
 /**
- * Controller del bridge (ADR 0008): risponde al Backend {v, authenticated, user_id, username, groups}.
+ * Controller del bridge (ADR 0008, ADR 0022): risponde al Backend
+ * {v, authenticated, user_id, username, group_ids, email}. Dalla versione 2 i gruppi sono i
+ * group_id, non i nomi: un gruppo del forum si può rinominare.
  * Solo da 127.0.0.1.
  *
  * Non usa $user->data. Il Backend chiama da 127.0.0.1, quindi session_begin() di app.php non
@@ -15,7 +17,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 
 class utente
 {
-	const VERSIONE = 1;
+	const VERSIONE = 2;
 
 	protected $config;
 	protected $db;
@@ -40,7 +42,7 @@ class utente
 		$utente = $this->utente_della_sessione();
 		if ($utente === null)
 		{
-			return new JsonResponse(['v' => self::VERSIONE, 'authenticated' => false, 'user_id' => ANONYMOUS, 'username' => '', 'groups' => []]);
+			return new JsonResponse(['v' => self::VERSIONE, 'authenticated' => false, 'user_id' => ANONYMOUS, 'username' => '', 'group_ids' => [], 'email' => '']);
 		}
 
 		return new JsonResponse([
@@ -48,7 +50,8 @@ class utente
 			'authenticated'	=> true,
 			'user_id'		=> (int) $utente['user_id'],
 			'username'		=> $utente['username'],
-			'groups'		=> $this->gruppi((int) $utente['user_id']),
+			'group_ids'		=> $this->gruppi((int) $utente['user_id']),
+			'email'			=> $utente['user_email'],
 		]);
 	}
 
@@ -64,7 +67,7 @@ class utente
 			return null;
 		}
 
-		$sql = 'SELECT s.session_time, s.session_autologin, u.user_id, u.username, u.user_type
+		$sql = 'SELECT s.session_time, s.session_autologin, u.user_id, u.username, u.user_email, u.user_type
 			FROM ' . SESSIONS_TABLE . ' s
 			JOIN ' . USERS_TABLE . " u ON u.user_id = s.session_user_id
 			WHERE s.session_id = '" . $this->db->sql_escape($sid) . "'";
@@ -96,16 +99,15 @@ class utente
 
 	protected function gruppi($user_id)
 	{
-		$sql = 'SELECT g.group_name
+		$sql = 'SELECT ug.group_id
 			FROM ' . USER_GROUP_TABLE . ' ug
-			JOIN ' . GROUPS_TABLE . ' g ON g.group_id = ug.group_id
 			WHERE ug.user_id = ' . (int) $user_id . '
 				AND ug.user_pending = 0';
 		$result = $this->db->sql_query($sql);
 		$gruppi = [];
 		while ($riga = $this->db->sql_fetchrow($result))
 		{
-			$gruppi[] = $riga['group_name'];
+			$gruppi[] = (int) $riga['group_id'];
 		}
 		$this->db->sql_freeresult($result);
 		return $gruppi;

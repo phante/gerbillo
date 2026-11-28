@@ -22,7 +22,7 @@ ARG STRISCIA=""
 ENV GERBILLO_URL=https://dev.progettodighe.it/gerbillo/ \
     GERBILLO_DIST=/dist GERBILLO_SEME=/seme \
     GERBILLO_CONTENUTI=/tmp/contenuti GERBILLO_DIST_MODIFICHE=/tmp/dist GERBILLO_REDAZIONE=/tmp/redazione.json \
-    GERBILLO_STATO_HOST=/stato/stato.json \
+    GERBILLO_STATO_HOST=/stato/stato.json GERBILLO_USERS=/seme/users \
     GERBILLO_BASE=/gerbillo/ GERBILLO_ALBUMS_URL=https://progettodighe.it/gallery/albums/ \
     GERBILLO_STRISCIA="${STRISCIA}"
 USER 65532:65532

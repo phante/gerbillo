@@ -33,7 +33,7 @@ type fotoIndice struct {
 	Aid          int      `json:"aid"`
 	Album        string   `json:"album,omitempty"`
 	Contributore *struct {
-		ID   int    `json:"id"`
+		ID   string `json:"id"`
 		Nome string `json:"nome"`
 	} `json:"contributore,omitempty"`
 	Formato formato `json:"formato"`
@@ -57,7 +57,7 @@ func (b *builder) scriviIndiceRedazione(p string) error {
 			Album: b.c.album.Album[f.Coppermine.Aid].Title, Formato: f.Formato, Data: f.Date, Mini: b.mini(f)}
 		if c := f.Contributore; c != nil {
 			v.Contributore = &struct {
-				ID   int    `json:"id"`
+				ID   string `json:"id"`
 				Nome string `json:"nome"`
 			}{c.ID, c.Nome}
 		}

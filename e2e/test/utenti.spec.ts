@@ -41,7 +41,7 @@ test.describe('Scelta dell\'utente', () => {
     await expect(page.getByRole('button', { name: 'Ricalcola' })).toBeVisible();
   });
 
-  for (const [chi, gruppo] of [['Gallery unlimited', 'Gallery unlimited'], ['Utente nuovo', 'NEWLY_REGISTERED']]) {
+  for (const [chi, gruppo] of [['Utente senza coda', 'Gallery unlimited'], ['Utente nuovo', 'Utenti del forum']]) {
     test(`${chi} non entra nel Backend`, async ({ page }) => {
       await page.goto('admin/');
       const risposta = page.waitForResponse(r => r.request().method() === 'GET' && r.url().includes('admin/'));

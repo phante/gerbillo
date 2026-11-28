@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -61,7 +60,7 @@ type corpoCerca struct {
 }
 
 // cerca scrive l'Indice di ricerca e la pagina /cerca/.
-func (b *builder) cerca(perEntita map[string][]*fotoPubblicata, slugs []string, perContributore map[int][]*fotoPubblicata, ids []int, nomi map[int]string) error {
+func (b *builder) cerca(perEntita map[string][]*fotoPubblicata, slugs []string, perContributore map[string][]*fotoPubblicata, ids []string, nomi map[string]string) error {
 	var x indiceRicerca
 	pos := map[string]int{}
 	for _, s := range slugs {
@@ -73,7 +72,7 @@ func (b *builder) cerca(perEntita map[string][]*fotoPubblicata, slugs []string, 
 	for _, id := range ids {
 		fs := perContributore[id]
 		x.Pagine = append(x.Pagine, paginaRicerca{Titolo: nomi[id], Tipo: "Contributori",
-			URL: b.url("contributori", strconv.Itoa(id)), Mini: b.mini(fs[0]), N: len(fs)})
+			URL: b.url("contributori", percorsoContributore(id)), Mini: b.mini(fs[0]), N: len(fs)})
 	}
 	for _, f := range b.c.foto {
 		x.Foto = append(x.Foto, b.fotoRicerca(f, pos))

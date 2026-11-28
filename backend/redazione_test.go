@@ -48,7 +48,7 @@ func moduloDi(t *testing.T, r *redazione, pid string) map[string]string {
 
 func TestSalvaFoto(t *testing.T) {
 	r := redazioneProva(t)
-	admin := &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}
+	admin := &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}
 	file := filepath.Join(r.contenuti, "arricchimento", "foto", "1.yaml")
 	m := moduloDi(t, r, "1")
 	if cambiati, err := r.salva("1", r.impronta("1"), m, admin); err != nil || len(cambiati) != 0 {
@@ -82,7 +82,7 @@ title: Diga del Vajont
 	if string(b) != atteso {
 		t.Errorf("arricchimento:\n%s\natteso:\n%s", b, atteso)
 	}
-	if a := gitLog(t, r.contenuti, "%an <%ae>|%cn|%s"); a != "admin <utente-2@gerbillo.invalid>|gerbillo|foto 1: title, tags, geolocation.coords" {
+	if a := gitLog(t, r.contenuti, "%an <%ae>|%cn|%s"); a != "admin <utente-forum-2@gerbillo.invalid>|gerbillo|foto 1: title, tags, geolocation.coords" {
 		t.Errorf("commit: %s", a)
 	}
 	c, err := leggiContenuti(r.contenuti, r.indice, nuovoLivello(r.contenuti, ""))
@@ -158,7 +158,7 @@ func TestPaginaRedazione(t *testing.T) {
 	r := redazioneProva(t)
 	builds := 0
 	r.build = func() error { builds++; return nil }
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	w := httptest.NewRecorder()
 	h(w, httptest.NewRequest("GET", "/admin/foto/1", nil))
 	pagina := w.Body.String()
@@ -206,7 +206,7 @@ func TestPaginaRedazione(t *testing.T) {
 func TestPuntoEreditatoNonSiCopia(t *testing.T) {
 	r := redazioneProva(t)
 	os.WriteFile(r.indice, []byte(`[{"slug":"dighe/vajont","title":"Vajont","geolocation":{"coords":{"latitudine":46.2672,"longitudine":12.3292}}}]`), 0o644)
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	w := httptest.NewRecorder()
 	h(w, httptest.NewRequest("GET", "/admin/foto/1", nil))
 	b := w.Body.String()
@@ -215,7 +215,7 @@ func TestPuntoEreditatoNonSiCopia(t *testing.T) {
 	}
 	m := moduloDi(t, r, "1")
 	m["description"] = "Il coronamento"
-	if _, err := r.salva("1", r.impronta("1"), m, &utente{ID: 2, Nome: "admin"}); err != nil {
+	if _, err := r.salva("1", r.impronta("1"), m, &utente{ID: "forum:2", Nome: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	y, err := os.ReadFile(filepath.Join(r.contenuti, "arricchimento", "foto", "1.yaml"))
@@ -242,7 +242,7 @@ func TestSalvaVociGiaPresenti(t *testing.T) {
 	if err := registra(r.contenuti, ".", "Foto con voci vecchie", ""); err != nil {
 		t.Fatal(err)
 	}
-	admin := &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}
+	admin := &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}
 	for _, pid := range []string{"3", "4"} {
 		m := moduloDi(t, r, pid)
 		m["fonte"] = "Archivio"
@@ -277,7 +277,7 @@ func TestSalvaVociGiaPresenti(t *testing.T) {
 // #85: un POST incompleto non svuota la Foto e non risponde «Salvato».
 func TestPostIncompleto(t *testing.T) {
 	r := redazioneProva(t)
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	prima := moduloDi(t, r, "1")
 	testa := gitLog(t, r.contenuti, "%H")
 	for _, c := range []struct{ nome, tipo, corpo string }{
@@ -302,7 +302,7 @@ func TestPostIncompleto(t *testing.T) {
 // #51: la Datazione non valida non si salva; quella in italiano si salva in EDTF.
 func TestSalvaDatazione(t *testing.T) {
 	r := redazioneProva(t)
-	admin := &utente{ID: 2, Nome: "admin"}
+	admin := &utente{ID: "forum:2", Nome: "admin"}
 	m := moduloDi(t, r, "4")
 	m["datazione"] = "Pippo"
 	if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil || !strings.Contains(err.Error(), "non valida") {
@@ -316,7 +316,7 @@ func TestSalvaDatazione(t *testing.T) {
 		t.Errorf("arricchimento:\n%s", b)
 	}
 	// Il suggerimento da user3 compare solo se la Datazione manca.
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	w := httptest.NewRecorder()
 	h(w, httptest.NewRequest("GET", "/admin/foto/5", nil))
 	if b := w.Body.String(); !strings.Contains(b, "«Ottobre 2006»") || !strings.Contains(b, "Usa 2006-10") {
@@ -334,14 +334,14 @@ func TestSalvaCategorie(t *testing.T) {
 	r := redazioneProva(t)
 	r.usaVocabolario(vocabolario{Categories: []string{"documenti", "tecnica/turbine/pelton"},
 		TagsInterni: []tagInterno{{Nome: "da-collegare", Descrizione: "manca lo Slug"}}})
-	admin := &utente{ID: 2, Nome: "admin"}
+	admin := &utente{ID: "forum:2", Nome: "admin"}
 	m := moduloDi(t, r, "4")
 	m["categories"] = "tecnica/turbine/inventata"
 	if _, err := r.salva("4", r.impronta("4"), m, admin); err == nil || !strings.Contains(err.Error(), "vocabolario") {
 		t.Errorf("Categoria fuori dal vocabolario: %v", err)
 	}
 	// Dal modulo le Categorie arrivano come più valori dello stesso campo.
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	v := url.Values{}
 	for k, x := range moduloDi(t, r, "4") {
 		v.Set(k, x)
@@ -365,7 +365,7 @@ func TestSalvaCategorie(t *testing.T) {
 // Due salvataggi dallo stesso stato di partenza: il secondo si rifiuta e il primo resta (#86).
 func TestSalvaDaModuloVecchio(t *testing.T) {
 	r := redazioneProva(t)
-	admin := &utente{ID: 2, Nome: "admin"}
+	admin := &utente{ID: "forum:2", Nome: "admin"}
 	partenza := r.impronta("1")
 	primo, secondo := moduloDi(t, r, "1"), moduloDi(t, r, "1")
 	primo["tags"] += "\nprimo"
@@ -380,7 +380,7 @@ func TestSalvaDaModuloVecchio(t *testing.T) {
 		t.Errorf("dopo il rifiuto: %v", m)
 	}
 	// Dalla scheda il rifiuto tiene la versione vecchia, così un altro Salva si rifiuta ancora.
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	v := url.Values{"impronta": {partenza}, "modulo_completo": {"1"}}
 	for k, x := range secondo {
 		v.Set(k, x)
@@ -405,7 +405,7 @@ func pulito(t *testing.T, r *redazione) {
 // Un commit che fallisce non lascia attivi i file scritti, né li lascia al commit dopo (#87).
 func TestRegistraFallitoRipristina(t *testing.T) {
 	r := redazioneConIndice(t)
-	admin := &utente{ID: 2, Nome: "admin"}
+	admin := &utente{ID: "forum:2", Nome: "admin"}
 	prima := gitLog(t, r.contenuti, "%H")
 	gancio := filepath.Join(r.contenuti, ".git", "hooks", "pre-commit")
 	if err := os.WriteFile(gancio, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
@@ -451,7 +451,7 @@ func TestTemporaneoFuoriDalCommit(t *testing.T) {
 	}
 	// La modifica in blocco registra tutta la cartella arricchimento.
 	m := leggiModificaBlocco(url.Values{"modo.fonte": {"imposta"}, "valore.fonte": {"Archivio"}})
-	if _, _, err := r.applicaBlocco([]string{"1"}, m, &utente{ID: 2, Nome: "admin"}); err != nil {
+	if _, _, err := r.applicaBlocco([]string{"1"}, m, &utente{ID: "forum:2", Nome: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if out, _ := r.git("ls-files", "arricchimento/foto"); strings.Contains(out, suffissoTemporaneo) {

@@ -47,7 +47,7 @@ namespace {
 		public function sql_query($sql)
 		{
 			$this->query[] = $sql;
-			$this->righe = str_contains($sql, SESSIONS_TABLE) ? ($this->sessione ? [$this->sessione] : []) : array_map(fn($g) => ['group_name' => $g], $this->gruppi);
+			$this->righe = str_contains($sql, SESSIONS_TABLE) ? ($this->sessione ? [$this->sessione] : []) : array_map(fn($g) => ['group_id' => (string) $g], $this->gruppi);
 			return true;
 		}
 		public function sql_fetchrow($r) { return array_shift($this->righe) ?: false; }
@@ -63,7 +63,7 @@ namespace {
 	function chiama($ip, $sid, $sessione, $bannato = false, $config = [])
 	{
 		$config += ['cookie_name' => 'phpbb3', 'session_length' => 3600, 'allow_autologin' => 1, 'max_autologin_time' => 0];
-		$db = new db_finto($sessione, ['REGISTERED', 'GLOBAL_MODERATORS']);
+		$db = new db_finto($sessione, [2, 4]);
 		$c = new \gerbillo\bridge\controller\utente($config, $db, new richiesta_finta($ip, $sid), new user_finto($bannato));
 		return [$c->handle(), $db];
 	}
@@ -79,7 +79,7 @@ namespace {
 	}
 
 	$falliti = 0;
-	$valida = ['session_time' => time(), 'session_autologin' => 0, 'user_id' => 8, 'username' => 'mod', 'user_type' => USER_NORMAL];
+	$valida = ['session_time' => time(), 'session_autologin' => 0, 'user_id' => 8, 'username' => 'mod', 'user_email' => 'mod@example.org', 'user_type' => USER_NORMAL];
 
 	// Solo da 127.0.0.1, prima di guardare il database.
 	foreach (['8.8.8.8', '127.0.0.2', '::1', '', '127.0.0.1, 8.8.8.8'] as $ip)
@@ -89,7 +89,7 @@ namespace {
 	}
 
 	[$r] = chiama('127.0.0.1', 'abc', $valida);
-	verifica('sessione valida', $r->codice === 200 && $r->dati === ['v' => 1, 'authenticated' => true, 'user_id' => 8, 'username' => 'mod', 'groups' => ['REGISTERED', 'GLOBAL_MODERATORS']]);
+	verifica('sessione valida', $r->codice === 200 && $r->dati === ['v' => 2, 'authenticated' => true, 'user_id' => 8, 'username' => 'mod', 'group_ids' => [2, 4], 'email' => 'mod@example.org']);
 
 	[$r, $db] = chiama('127.0.0.1', "a'b", $valida);
 	verifica('il sid è sottoposto a escape', str_contains($db->query[0], "a\\'b"));
@@ -108,7 +108,7 @@ namespace {
 	foreach ($ospiti as $nome => $caso)
 	{
 		[$r] = chiama('127.0.0.1', ...$caso);
-		verifica($nome, $r->codice === 200 && $r->dati === ['v' => 1, 'authenticated' => false, 'user_id' => ANONYMOUS, 'username' => '', 'groups' => []]);
+		verifica($nome, $r->codice === 200 && $r->dati === ['v' => 2, 'authenticated' => false, 'user_id' => ANONYMOUS, 'username' => '', 'group_ids' => [], 'email' => '']);
 	}
 
 	[$r] = chiama('127.0.0.1', 'abc', ['session_autologin' => 1, 'session_time' => time() - 86400 * 30] + $valida);

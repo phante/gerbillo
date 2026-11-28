@@ -356,8 +356,8 @@ func (b *builder) miniature(fs []*fotoPubblicata) []miniatura {
 
 func (b *builder) tutto() error {
 	perEntita := map[string][]*fotoPubblicata{}
-	perContributore := map[int][]*fotoPubblicata{}
-	nomi := map[int]string{}
+	perContributore := map[string][]*fotoPubblicata{}
+	nomi := map[string]string{}
 	altre := map[int][]*fotoPubblicata{} // Categoria Coppermine radice → Foto senza slug
 	for _, f := range b.c.foto {
 		for _, s := range f.Slug {
@@ -419,7 +419,7 @@ func (b *builder) tutto() error {
 	contributori := voce{URL: b.url("contributori"), Testo: "Contributori"}
 	ids := chiaviOrdinate(perContributore)
 	for _, id := range ids {
-		if err := b.griglie(perContributore[id], "Foto di "+nomi[id], "", nil, []voce{casa, contributori}, nil, nil, "contributori", strconv.Itoa(id)); err != nil {
+		if err := b.griglie(perContributore[id], "Foto di "+nomi[id], "", nil, []voce{casa, contributori}, nil, nil, "contributori", percorsoContributore(id)); err != nil {
 			return err
 		}
 	}
@@ -570,7 +570,7 @@ func (b *builder) paginaFoto(f *fotoPubblicata, casa voce) error {
 		c.Dighe = nil // una sola diga è già nelle briciole
 	}
 	if f.Contributore != nil {
-		c.Contributore = &voce{URL: b.url("contributori", strconv.Itoa(f.Contributore.ID)), Testo: f.Contributore.Nome}
+		c.Contributore = &voce{URL: b.url("contributori", percorsoContributore(f.Contributore.ID)), Testo: f.Contributore.Nome}
 	}
 	p := paginaSito{Titolo: b.titolo(f), Corpo: c, Briciole: []voce{casa}}
 	if ctx, ok := b.contesto[f.Pid]; ok {
@@ -653,10 +653,20 @@ func (b *builder) bussola(perEntita map[string][]*fotoPubblicata, slugs []string
 	return b.scrivi("bussola", paginaSito{Titolo: "Gallery", Corpo: corpo})
 }
 
-func (b *builder) elencoContributori(ids []int, nomi map[int]string, per map[int][]*fotoPubblicata, casa voce) error {
+// percorsoContributore è la cartella della Vista per Contributore: per il forum il solo user_id,
+// come prima dell'id stringa (contributori/25/); per gli altri fornitori l'id con «-» al posto
+// di «:» (contributori/mail-<ULID>/), deciso il 28/11/2026.
+func percorsoContributore(id string) string {
+	if n, ok := strings.CutPrefix(id, "forum:"); ok {
+		return n
+	}
+	return strings.ReplaceAll(id, ":", "-")
+}
+
+func (b *builder) elencoContributori(ids []string, nomi map[string]string, per map[string][]*fotoPubblicata, casa voce) error {
 	var v []voce
 	for _, id := range ids {
-		v = append(v, voce{URL: b.url("contributori", strconv.Itoa(id)), Testo: nomi[id], Mini: b.mini(per[id][0]), N: len(per[id])})
+		v = append(v, voce{URL: b.url("contributori", percorsoContributore(id)), Testo: nomi[id], Mini: b.mini(per[id][0]), N: len(per[id])})
 	}
 	slices.SortFunc(v, func(a, b voce) int { return strings.Compare(strings.ToLower(a.Testo), strings.ToLower(b.Testo)) })
 	corpo := corpoElenco{Sottotitolo: fmt.Sprintf("%d contributori.", len(v)), Gruppi: []gruppo{{Sottogruppi: []sottogruppo{{Voci: v}}}}}

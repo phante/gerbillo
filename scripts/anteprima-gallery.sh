@@ -38,3 +38,4 @@ rm -rf seme && mkdir seme
 cp -R "$lavoro/contenuti/importazione" "$lavoro/indice.json" "$lavoro/redazione.json" seme/
 cp -R testdata/arricchimento seme/arricchimento
 cp dati/vocabolario.yaml seme/
+cp -R testdata/users seme/users

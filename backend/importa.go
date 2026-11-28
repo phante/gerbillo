@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -393,7 +394,7 @@ func converti(d *datiCoppermine, impronta func(percorso string) (string, error))
 		}
 		// Ospiti: owner_id 0 e 1 (Anonymous). Un id non più in phpbb_users non è un'informazione.
 		if n, ok := d.utenti[f.owner]; ok && f.owner > 1 {
-			y["contributore"] = map[string]any{"id": f.owner, "nome": n}
+			y["contributore"] = map[string]any{"id": "forum:" + strconv.Itoa(f.owner), "nome": n}
 		} else if f.owner <= 1 {
 			rap.ospiti++
 		} else {

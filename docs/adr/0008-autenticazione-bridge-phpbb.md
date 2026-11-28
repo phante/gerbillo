@@ -2,7 +2,7 @@
 
 Rivisto il 28/11/2026: il forum è uno dei fornitori di identità di Gerbillo, accanto al link via mail, e i Moderatori si definiscono con i Permessi dei Gruppi (ADR 0022). Il bridge restituisce anche i `group_id` e la `email`.
 
-Il Backend non ha utenti propri: riusa la sessione del forum. Un'estensione phpBB (`ext/…`) espone un controller raggiungibile solo da `127.0.0.1`. Il controller risponde con JSON versionato: `{v, authenticated, user_id, username, groups}`. Il Backend lo chiama quando non ha una sessione propria valida, poi crea una propria sessione di breve durata. I Moderatori sono definiti dai gruppi phpBB. Il Backend dipende da una propria interfaccia "utente corrente", non da phpBB direttamente.
+Il Backend non ha utenti propri: riusa la sessione del forum. Un'estensione phpBB (`ext/…`) espone un controller raggiungibile solo da `127.0.0.1`. Il controller risponde con JSON versionato: dalla versione 2 `{v, authenticated, user_id, username, group_ids, email}` (ADR 0022); il Backend rifiuta una versione che non conosce. Il Backend lo chiama quando non ha una sessione propria valida, poi crea una propria sessione di breve durata. I Moderatori sono definiti dai Permessi dei Gruppi di Gerbillo, a cui `groups.yaml` fa corrispondere i `group_id` di phpBB (ADR 0022). Il Backend dipende da una propria interfaccia "utente corrente", non da phpBB direttamente.
 
 ## Considered Options
 

@@ -78,7 +78,7 @@ func TestIndiceRedazione(t *testing.T) {
 
 func TestElencoEScheda(t *testing.T) {
 	r := redazioneConIndice(t)
-	h := soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)
+	h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)
 	get := func(u string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		h(w, httptest.NewRequest("GET", u, nil))
@@ -108,7 +108,7 @@ func TestElencoEScheda(t *testing.T) {
 	// Un salvataggio che toglie da-collegare fa uscire la Foto dall'elenco a fine build.
 	m := moduloDi(t, r, "4")
 	m["slug"], m["tags"] = "dighe/vajont", ""
-	if _, err := r.salva("4", r.impronta("4"), m, &utente{ID: 2, Nome: "admin"}); err != nil {
+	if _, err := r.salva("4", r.impronta("4"), m, &utente{ID: "forum:2", Nome: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.build(); err != nil {
@@ -125,18 +125,18 @@ func TestRicalcolaSoloAdmin(t *testing.T) {
 	builds := make(chan bool, 2)
 	r.build = func() error { builds <- true; return nil }
 	for _, c := range []struct {
-		gruppi []string
-		codice int
-	}{{[]string{gruppoModeratori}, http.StatusForbidden}, {[]string{gruppoAdmin}, http.StatusOK}} {
-		h := soloModeratore(&utenteFinto{u: &utente{ID: 3, Nome: "x", Gruppi: c.gruppi}}, r.ricalcola)
+		permessi []string
+		codice   int
+	}{{[]string{permessoUpload, permessoModerate}, http.StatusForbidden}, {[]string{permessoUpload, permessoModerate, permessoAdmin}, http.StatusOK}} {
+		h := soloModeratore(&utenteFinto{u: &utente{ID: "forum:3", Nome: "x", Permessi: c.permessi}}, r.ricalcola)
 		w := httptest.NewRecorder()
 		h(w, httptest.NewRequest("POST", "/admin/ricalcola", nil))
 		if w.Code != c.codice {
-			t.Errorf("%v: HTTP %d", c.gruppi, w.Code)
+			t.Errorf("%v: HTTP %d", c.permessi, w.Code)
 		}
 	}
 	<-builds
-	home := soloModeratore(&utenteFinto{u: &utente{ID: 3, Nome: "x", Gruppi: []string{gruppoModeratori}}}, r.admin)
+	home := soloModeratore(&utenteFinto{u: &utente{ID: "forum:3", Nome: "x", Permessi: []string{permessoUpload, permessoModerate}}}, r.admin)
 	w := httptest.NewRecorder()
 	home(w, httptest.NewRequest("GET", "/admin/", nil))
 	if strings.Contains(w.Body.String(), "Ricalcola") {
@@ -154,7 +154,7 @@ func TestAltriFiltri(t *testing.T) {
 		"f=documento":               {"2"},
 		"f=immagine&a=14":           {"1"},
 		"q=diga":                    {"1"},
-		"u=74":                      {"4"},
+		"u=forum:74":                      {"4"},
 		"au=Ente":                   {"1"},
 		"au=Ente&s=senza-datazione": nil,
 		"t=da-collegare&a=30":       {"4", "5"},
@@ -210,7 +210,7 @@ func TestAvvisiNellaHome(t *testing.T) {
 	if err := r.caricaIndice(); err != nil {
 		t.Fatal(err)
 	}
-	home := soloModeratore(&utenteFinto{u: &utente{ID: 3, Nome: "x", Gruppi: []string{gruppoModeratori}}}, r.admin)
+	home := soloModeratore(&utenteFinto{u: &utente{ID: "forum:3", Nome: "x", Permessi: []string{permessoUpload, permessoModerate}}}, r.admin)
 	w := httptest.NewRecorder()
 	home(w, httptest.NewRequest("GET", "/admin/", nil))
 	for _, atteso := range []string{"Avvisi del build", "slug dighe/tolta non è fra le Entità: 2 Foto", "entita/dighe/vajont.yaml: il sito ha la stessa pagina"} {
@@ -236,7 +236,7 @@ func TestSegniDelleMiniature(t *testing.T) {
 	idx := r.indiceCorrente()
 	// Dall'handler: i tag interni con il colore Interno, la Datazione senza.
 	w := httptest.NewRecorder()
-	soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/", nil))
+	soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("elenco: %d", w.Code)
 	}
@@ -280,7 +280,7 @@ func TestSegniDelleMiniature(t *testing.T) {
 func TestElencoVuoto(t *testing.T) {
 	r := redazioneConIndice(t)
 	w := httptest.NewRecorder()
-	soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/?s=senza-datazione&s=da-separare", nil))
+	soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/?s=senza-datazione&s=da-separare", nil))
 	b := w.Body.String()
 	for _, atteso := range []string{"<b>0</b> Foto", "Nessuna Foto con questi filtri", `href="foto/?s=senza-datazione" aria-label="Togli il filtro da-separare"`,
 		`href="foto/?s=da-separare" aria-label="Togli il filtro Senza Datazione"`, `<span class="scelta vuota" aria-disabled="true" title="user3 di Coppermine`} {
@@ -290,7 +290,7 @@ func TestElencoVuoto(t *testing.T) {
 	}
 	// Faccette e testo, con il loro nome.
 	w = httptest.NewRecorder()
-	soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/?f=immagine&q=nessunaparola", nil))
+	soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/?f=immagine&q=nessunaparola", nil))
 	b = w.Body.String()
 	for _, atteso := range []string{`href="foto/?q=nessunaparola" aria-label="Togli il filtro Formato: immagine"`, `href="foto/?f=immagine" aria-label="Togli il filtro Testo: «nessunaparola»"`} {
 		if !strings.Contains(b, atteso) {
@@ -299,7 +299,7 @@ func TestElencoVuoto(t *testing.T) {
 	}
 	// Senza filtri, nessun invito a toglierli.
 	w = httptest.NewRecorder()
-	soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/", nil))
+	soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", "/admin/foto/", nil))
 	if strings.Contains(w.Body.String(), "Nessuna Foto con questi filtri") {
 		t.Error("invito a togliere i filtri senza filtri")
 	}
@@ -310,7 +310,7 @@ func TestTutteSoloConFiltro(t *testing.T) {
 	r := redazioneConIndice(t)
 	for u, atteso := range map[string]bool{"/admin/foto/": false, "/admin/foto/?o=data": false, "/admin/foto/?s=da-collegare": true, "/admin/foto/?f=immagine": true} {
 		w := httptest.NewRecorder()
-		soloModeratore(&utenteFinto{u: &utente{ID: 2, Nome: "admin", Gruppi: []string{gruppoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", u, nil))
+		soloModeratore(&utenteFinto{u: &utente{ID: "forum:2", Nome: "admin", Permessi: []string{permessoUpload, permessoModerate, permessoAdmin}}}, r.foto)(w, httptest.NewRequest("GET", u, nil))
 		if c := strings.Contains(w.Body.String(), `aria-label="Seleziona tutte le`); c != atteso {
 			t.Errorf("%s: «Tutte» %v, atteso %v", u, c, atteso)
 		}

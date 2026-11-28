@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const rispostaModeratore = `{"v":1,"authenticated":true,"user_id":8,"username":"mod","groups":["REGISTERED","GLOBAL_MODERATORS"]}`
+const rispostaModeratore = `{"v":2,"authenticated":true,"user_id":8,"username":"mod","group_ids":[2,4],"email":"mod@example.org"}`
 
 // bridgeFinto è un controller che dà sempre la stessa risposta e conta le chiamate.
 func bridgeFinto(t *testing.T, codice int, risposta string) (*bridgeForum, *int, *string) {
@@ -21,7 +21,7 @@ func bridgeFinto(t *testing.T, codice int, risposta string) (*bridgeForum, *int,
 		w.Write([]byte(risposta))
 	}))
 	t.Cleanup(s.Close)
-	return nuovoBridge(s.URL, "https://forum/ucp.php?mode=login", "phpbb3_x"), &chiamate, &cookie
+	return nuovoBridge(s.URL, "https://forum/ucp.php?mode=login", "phpbb3_x", gruppiProva(t)), &chiamate, &cookie
 }
 
 func richiestaForum() *http.Request {
@@ -33,7 +33,7 @@ func richiestaForum() *http.Request {
 func TestBridgeRiconosceUtenteEGruppi(t *testing.T) {
 	b, chiamate, cookie := bridgeFinto(t, http.StatusOK, rispostaModeratore)
 	u := b.Utente(richiestaForum())
-	if u == nil || u.ID != 8 || u.Nome != "mod" || !u.Moderatore() {
+	if u == nil || u.ID != "forum:8" || u.Email != "mod@example.org" || u.Nome != "mod" || !u.Moderatore() {
 		t.Fatalf("utente %+v", u)
 	}
 	if !strings.Contains(*cookie, "phpbb3_x_sid=abc") || strings.Contains(*cookie, "_k=") {
@@ -62,8 +62,8 @@ func TestBridgeOspite(t *testing.T) {
 		codice   int
 		risposta string
 	}{
-		{"ospite", http.StatusOK, `{"v":1,"authenticated":false,"user_id":1,"username":"","groups":[]}`},
-		{"versione sconosciuta", http.StatusOK, strings.Replace(rispostaModeratore, `"v":1`, `"v":2`, 1)},
+		{"ospite", http.StatusOK, `{"v":2,"authenticated":false,"user_id":1,"username":"","group_ids":[],"email":""}`},
+		{"versione sconosciuta", http.StatusOK, strings.Replace(rispostaModeratore, `"v":2`, `"v":1`, 1)},
 		{"errore HTTP", http.StatusForbidden, rispostaModeratore},
 		{"redirect", http.StatusFound, rispostaModeratore},
 		{"non JSON", http.StatusOK, "<html>"},

@@ -39,7 +39,7 @@ album:
     20: {slug: [dighe/inesistente], tags: [da-separare, cellina]}
 `)
 	foto := map[string]string{
-		"1":  "pid: 1\ntitle: Diga\nformato: immagine\ndate: \"2006-12-27T12:23:55+01:00\"\ncontributore: {id: 25, nome: Mario}\noriginal: [{store: coppermine, path: userpics/1/a.jpg, sha256: x}]\ncoppermine: {aid: 14}\n",
+		"1":  "pid: 1\ntitle: Diga\nformato: immagine\ndate: \"2006-12-27T12:23:55+01:00\"\ncontributore: {id: \"forum:25\", nome: Mario}\noriginal: [{store: coppermine, path: userpics/1/a.jpg, sha256: x}]\ncoppermine: {aid: 14}\n",
 		"2":  "pid: 2\nauthors: [\"-\"]\nformato: pdf\noriginal: [{store: coppermine, path: userpics/1/b.pdf, sha256: x}]\ncoppermine: {aid: 14}\n",
 		"3":  "pid: 3\ntitle: Altrove\nauthors: [Il gaurdiano & paolog]\nformato: immagine\ndatazione: \"2004-07-18\"\noriginal: [{store: coppermine, path: userpics/1/c.jpg, sha256: x}]\ncoppermine: {aid: 20, data: 18/07/2004 circa}\n",
 		"6":  "pid: 6\nriservata: true\nformato: immagine\ncoppermine: {aid: 40}\n",
@@ -47,7 +47,7 @@ album:
 		"8":  "pid: 8\nriservata: true\nformato: immagine\ncoppermine: {aid: 42}\n",
 		"9":  "pid: 9\nriservata: true\nformato: immagine\ncoppermine: {aid: 42}\n",
 		"5":  "pid: 5\nformato: immagine\noriginal: [{store: coppermine, path: userpics/2/e.jpg, sha256: x}]\ncoppermine: {aid: 30, data: Ottobre 2006}\n",
-		"4":  "pid: 4\nauthors: [Grezzo]\nformato: immagine\ncontributore: {id: 74, nome: Pomase}\noriginal: [{store: coppermine, path: userpics/2/d.jpg, sha256: x}]\ncoppermine: {aid: 30}\n",
+		"4":  "pid: 4\nauthors: [Grezzo]\nformato: immagine\ncontributore: {id: \"forum:74\", nome: Pomase}\noriginal: [{store: coppermine, path: userpics/2/d.jpg, sha256: x}]\ncoppermine: {aid: 30}\n",
 		"10": "pid: 10\ntitle: Mappa KMZ\nformato: altro\noriginal: [{store: coppermine, path: userpics/1/mappa.zip, sha256: x}]\ncoppermine: {aid: 14}\n",
 	}
 	for pid, y := range foto {

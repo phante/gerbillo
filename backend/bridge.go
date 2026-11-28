@@ -9,13 +9,14 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	versioneBridge = 1
+	versioneBridge = 2
 	// durataSessione è per quanto il Backend si fida della risposta del bridge: anche il tempo
 	// massimo in cui un Moderatore rimosso dal gruppo conserva i permessi.
 	durataSessione = 15 * time.Minute
@@ -25,9 +26,10 @@ const (
 // chiave è il cookie _sid del forum: niente cookie in più, e chi esce dal forum, che cambia
 // _sid, non è più riconosciuto subito. Dopo un riavvio del Backend si richiede al bridge.
 type bridgeForum struct {
-	url    string // il controller, su 127.0.0.1
-	login  string // la pagina di accesso del forum, per chi arriva da ospite
-	cookie string // cookie_name di phpBB (GERBILLO_FORUM_COOKIE): la sessione è <cookie>_sid
+	url    string       // il controller, su 127.0.0.1
+	login  string       // la pagina di accesso del forum, per chi arriva da ospite
+	cookie string       // cookie_name di phpBB (GERBILLO_FORUM_COOKIE): la sessione è <cookie>_sid
+	gruppi gruppiUtenti // groups.yaml: i group_id di phpBB diventano Gruppi di Gerbillo (ADR 0022)
 	client *http.Client
 
 	mu       sync.Mutex
@@ -39,8 +41,8 @@ type sessioneBackend struct {
 	scadenza time.Time
 }
 
-func nuovoBridge(url, login, cookie string) *bridgeForum {
-	return &bridgeForum{url: url, login: login, cookie: cookie, sessioni: map[string]sessioneBackend{}, client: &http.Client{
+func nuovoBridge(url, login, cookie string, g gruppiUtenti) *bridgeForum {
+	return &bridgeForum{url: url, login: login, cookie: cookie, gruppi: g, sessioni: map[string]sessioneBackend{}, client: &http.Client{
 		Timeout: 2 * time.Second,
 		// Il controller non rimanda altrove: se succede, i cookie del forum non lo seguono.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -111,11 +113,12 @@ func (b *bridgeForum) chiedi(r *http.Request) *utente {
 		return nil
 	}
 	var v struct {
-		V             int      `json:"v"`
-		Authenticated bool     `json:"authenticated"`
-		UserID        int      `json:"user_id"`
-		Username      string   `json:"username"`
-		Groups        []string `json:"groups"`
+		V             int    `json:"v"`
+		Authenticated bool   `json:"authenticated"`
+		UserID        int    `json:"user_id"`
+		Username      string `json:"username"`
+		GroupIDs      []int  `json:"group_ids"`
+		Email         string `json:"email"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 1<<16)).Decode(&v); err != nil {
 		log.Printf("bridge: %v", err)
@@ -128,7 +131,9 @@ func (b *bridgeForum) chiedi(r *http.Request) *utente {
 	if !v.Authenticated {
 		return nil
 	}
-	return &utente{ID: v.UserID, Nome: v.Username, Gruppi: v.Groups}
+	u := nuovoUtente("forum:"+strconv.Itoa(v.UserID), v.Username, b.gruppi.diForum(v.GroupIDs))
+	u.Email = v.Email
+	return u
 }
 
 func (b *bridgeForum) Accedi(w http.ResponseWriter, _ *http.Request) {

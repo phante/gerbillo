@@ -31,7 +31,7 @@ type fotoPubblicata struct {
 	Categories   []string
 	Geolocation  geolocFoto
 	Contributore *struct {
-		ID   int
+		ID   string // <fornitore>:<id>, come forum:25 (ADR 0022)
 		Nome string
 	}
 	Formato formato
