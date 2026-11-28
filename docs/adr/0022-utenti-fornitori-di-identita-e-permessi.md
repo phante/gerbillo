@@ -62,4 +62,4 @@ Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante.
 
 - Prima dell'Avvio: id utente stringa, Permessi al posto dei nomi phpBB nel codice, bridge con `group_id` ed `email`. Dopo, quando serve: link via mail, anagrafica e sessioni lunghe.
 - Il Backend manda mail: l'SMTP è un servizio collegato, configurato nell'ambiente (`GERBILLO_SMTP_*`, #30). Gli avvisi via mail rimandati in ADR 0016 diventano possibili.
-- Il file `gruppi.yaml` è configurazione di sicurezza: un errore dà o toglie permessi. Un Gruppo con un Permesso sconosciuto, o un `group_id` mappato due volte, ferma il Backend all'avvio.
+- Il file `gruppi.yaml` è configurazione di sicurezza: un errore dà o toglie permessi. Un Gruppo con un Permesso sconosciuto, o un `group_id` mappato due volte, ferma il Backend all'avvio. Per non arrivarci, `gerbillo verifica-gruppi <file>` applica gli stessi controlli dell'avvio, con la stessa funzione, ed esce con un codice diverso da zero se il file è sbagliato: una procedura di deploy lo lancia prima di sostituire il file.
