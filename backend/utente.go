@@ -201,12 +201,14 @@ func (l *linkAnteprima) Utente(r *http.Request) *utente {
 	return l.utenteScelto(c.Value)
 }
 
+func (l *linkAnteprima) invito(r *http.Request) (string, bool) {
+	return "Per entrare apri il link di accesso che arriva su Telegram.", !l.entrato(r)
+}
+
 // Accedi rimanda al link di Telegram, poi chiede con chi entrare. La scelta torna alla stessa pagina.
 func (l *linkAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
-	if !l.entrato(r) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusUnauthorized)
-		fmt.Fprint(w, paginaBreve("Accedi", `Per entrare apri il link di accesso che arriva su Telegram.`))
+	if testo, ospite := l.invito(r); ospite {
+		pagina(w, http.StatusUnauthorized, "Accedi", testo)
 		return
 	}
 	if scelta := r.PostFormValue(campoAnteprima); r.Method == http.MethodPost && l.utenteScelto(scelta) != nil {

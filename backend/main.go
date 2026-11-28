@@ -64,6 +64,8 @@ type configServe struct {
 	seme, contenuti, modifiche, redazione string
 	// Gruppi da groups.yaml in GERBILLO_USERS (ADR 0022, #140): un file sbagliato ferma l'avvio.
 	gruppi gruppiUtenti
+	// Con GERBILLO_SMTP_HOST, anche l'accesso con link via mail (#142).
+	mail *accessoMail
 }
 
 func leggiConfigServe() (configServe, error) {
@@ -78,12 +80,26 @@ func leggiConfigServe() (configServe, error) {
 	if c.seme != "" {
 		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_DIST_MODIFICHE"), a.serve("GERBILLO_REDAZIONE")
 	}
+	// Nell'anteprima i Gruppi di test vengono dal seme, in una cartella scrivibile per
+	// l'anagrafica degli esterni.
+	if dir := os.Getenv("GERBILLO_USERS"); c.seme != "" && dir != "" && !esiste(filepath.Join(dir, "groups.yaml")) {
+		if err := os.CopyFS(dir, os.DirFS(filepath.Join(c.seme, "users"))); err != nil {
+			return c, fmt.Errorf("Gruppi dal seme: %w", err)
+		}
+	}
 	g, err := gruppiDaAmbiente(&a)
+	if err != nil {
+		return c, err
+	}
+	c.mail = accessoMailDaAmbiente(&a, g)
 	if err := a.errore(); err != nil {
 		return c, err
 	}
 	c.gruppi = g
-	return c, err
+	if c.mail != nil {
+		c.mail.gruppi = g
+	}
+	return c, nil
 }
 
 func serve() error {
@@ -96,6 +112,9 @@ func serve() error {
 		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
 	} else {
 		uc = nuovoLinkAnteprima(c.url, c.gruppi)
+	}
+	if c.mail != nil {
+		uc = conMail{c.mail, uc}
 	}
 	var red *redazione
 	if c.seme != "" {

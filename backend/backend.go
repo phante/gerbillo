@@ -149,7 +149,16 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.HandleFunc("/admin", conBarra)
 	mux.HandleFunc("/admin/statico/", statico)
 	mux.HandleFunc("/admin/esci", esci(uc)) // senza utente: chi esce non deve rifare l'accesso
-	if l, ok := uc.(*linkAnteprima); ok {
+	fornitore := uc
+	if cm, ok := uc.(conMail); ok {
+		// Le pagine dell'accesso via mail sono per chi non è ancora entrato, o per un esterno (#142).
+		protetto := func(h http.HandlerFunc) http.Handler { return http.NewCrossOriginProtection().Handler(h) }
+		mux.Handle("/admin/entra", protetto(cm.m.entra))
+		mux.Handle("/admin/entra/link", protetto(cm.m.link))
+		mux.Handle("/admin/profilo", protetto(cm.m.profilo))
+		fornitore = cm.altro
+	}
+	if l, ok := fornitore.(*linkAnteprima); ok {
 		mux.HandleFunc("/admin/accedi", l.accedi) // col bridge la rotta non esiste (#141)
 	}
 	mux.Handle("/admin/stato", mod(stato))
