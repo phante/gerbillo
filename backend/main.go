@@ -46,48 +46,72 @@ func main() {
 		fmt.Fprintln(os.Stderr, "uso: gerbillo serve | "+strings.Join(nomi, " | "))
 		os.Exit(2)
 	}
-	// Con GERBILLO_BRIDGE l'utente corrente è quello del forum (#66). Nell'anteprima, che non ha
-	// il forum, è chi si sceglie dopo il link di accesso mandato su Telegram (#141).
-	var uc utenteCorrente
-	if u := os.Getenv("GERBILLO_BRIDGE"); u != "" {
-		cookie := os.Getenv("GERBILLO_FORUM_COOKIE")
-		if cookie == "" {
-			fmt.Fprintln(os.Stderr, "GERBILLO_FORUM_COOKIE mancante: il cookie_name di phpBB, per esempio phpbb3_brrc7")
-			os.Exit(2)
-		}
-		uc = nuovoBridge(u, os.Getenv("GERBILLO_FORUM_LOGIN"), cookie)
-	} else {
-		base := os.Getenv("GERBILLO_URL")
-		if base == "" {
-			fmt.Fprintln(os.Stderr, "GERBILLO_URL mancante: l'URL pubblico del Backend senza admin/, per il link di accesso")
-			os.Exit(2)
-		}
-		uc = nuovoLinkAnteprima(base)
+	if err := serve(); err != nil {
+		log.Fatal(err)
 	}
-	// Nell'anteprima la Gallery pubblica generata in CI sta in /dist (ADR 0011, 0012); quella
-	// rigenerata dopo una modifica (#43) sta in /tmp/dist, con i soli file cambiati, e vince.
-	dist := envOr("GERBILLO_DIST", "/dist")
-	modifiche := envOr("GERBILLO_DIST_MODIFICHE", "/tmp/dist")
-	red, err := redazioneAnteprima(envOr("GERBILLO_SEME", "/seme"), envOr("GERBILLO_CONTENUTI", "/tmp/contenuti"), dist, modifiche,
-		envOr("GERBILLO_REDAZIONE", "/tmp/redazione.json"))
+}
+
+// configServe è la configurazione di serve, dall'ambiente (#131).
+type configServe struct {
+	dist, addr, prefisso string
+	// Con bridge l'utente corrente è quello del forum (#66); senza, nell'anteprima, è chi si
+	// sceglie dopo il link di accesso mandato su Telegram (#141).
+	bridge, forumLogin, forumCookie, url string
+	// Con seme c'è la modifica diretta dell'anteprima (#43).
+	seme, contenuti, modifiche, redazione string
+}
+
+func leggiConfigServe() (configServe, error) {
+	var a ambiente
+	c := configServe{dist: a.serve("GERBILLO_DIST"), addr: envOr("GERBILLO_ADDR", ":8080"), prefisso: os.Getenv("GERBILLO_PREFISSO"),
+		bridge: os.Getenv("GERBILLO_BRIDGE"), seme: os.Getenv("GERBILLO_SEME")}
+	if c.bridge != "" {
+		c.forumLogin, c.forumCookie = os.Getenv("GERBILLO_FORUM_LOGIN"), a.serve("GERBILLO_FORUM_COOKIE")
+	} else {
+		c.url = a.serve("GERBILLO_URL")
+	}
+	if c.seme != "" {
+		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_DIST_MODIFICHE"), a.serve("GERBILLO_REDAZIONE")
+	}
+	return c, a.errore()
+}
+
+func serve() error {
+	c, err := leggiConfigServe()
 	if err != nil {
-		log.Printf("modifica delle Foto non disponibile: %v", err)
+		return err
+	}
+	var uc utenteCorrente
+	if c.bridge != "" {
+		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie)
+	} else {
+		uc = nuovoLinkAnteprima(c.url)
+	}
+	var red *redazione
+	if c.seme != "" {
+		if red, err = redazioneAnteprima(c.seme, c.contenuti, c.dist, c.modifiche, c.redazione); err != nil {
+			log.Printf("modifica delle Foto non disponibile: %v", err)
+		}
 	}
 	mux := http.NewServeMux()
-	if esiste(filepath.Join(dist, "index.html")) {
-		mux.Handle("/", http.FileServer(sovrapposte{http.Dir(modifiche), http.Dir(dist)}))
-	} else {
+	// Nell'anteprima la Gallery pubblica generata in CI sta nell'immagine (ADR 0011, 0012);
+	// quella rigenerata dopo una modifica (#43) ha i soli file cambiati, e vince.
+	switch {
+	case !esiste(filepath.Join(c.dist, "index.html")):
 		mux.HandleFunc("/", home)
+	case c.modifiche != "":
+		mux.Handle("/", http.FileServer(sovrapposte{http.Dir(c.modifiche), http.Dir(c.dist)}))
+	default:
+		mux.Handle("/", http.FileServer(http.Dir(c.dist)))
 	}
 	rotteBackend(mux, uc, red)
 	var h http.Handler = mux
 	// Come nginx nell'anteprima, che toglie /gerbillo/: serve ai test end-to-end (e2e/).
-	if p := os.Getenv("GERBILLO_PREFISSO"); p != "" {
-		h = http.StripPrefix(strings.TrimSuffix(p, "/"), mux)
+	if c.prefisso != "" {
+		h = http.StripPrefix(strings.TrimSuffix(c.prefisso, "/"), mux)
 	}
-	addr := envOr("GERBILLO_ADDR", ":8080")
-	log.Printf("gerbillo %s@%s in ascolto su %s", branch, commit, addr)
-	log.Fatal(http.ListenAndServe(addr, h))
+	log.Printf("gerbillo %s@%s in ascolto su %s", branch, commit, c.addr)
+	return http.ListenAndServe(c.addr, h)
 }
 
 // apiTelegram è una variabile per i test.
@@ -114,9 +138,9 @@ func telegramCancella(id int) error {
 // chiamaTelegram chiama un metodo della Bot API sulla chat configurata. Con risposta non nil
 // vi decodifica il JSON restituito.
 func chiamaTelegram(metodo string, v url.Values, risposta any) error {
-	tok, chat := os.Getenv("TELEGRAM_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID")
+	tok, chat := os.Getenv("GERBILLO_TELEGRAM_TOKEN"), os.Getenv("GERBILLO_TELEGRAM_CHAT_ID")
 	if tok == "" || chat == "" {
-		return fmt.Errorf("TELEGRAM_TOKEN o TELEGRAM_CHAT_ID mancanti")
+		return fmt.Errorf("GERBILLO_TELEGRAM_TOKEN o GERBILLO_TELEGRAM_CHAT_ID mancanti")
 	}
 	v.Set("chat_id", chat)
 	r, err := clientTelegram.PostForm(apiTelegram+"/bot"+tok+"/"+metodo, v)
@@ -189,13 +213,6 @@ func (s sovrapposte) Open(nome string) (http.File, error) {
 func esiste(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
-}
-
-func envOr(k, d string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return d
 }
 
 // suffissoTemporaneo distingue i file temporanei di scriviAtomico: registra non li mette nei commit.

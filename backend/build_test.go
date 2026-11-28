@@ -120,7 +120,7 @@ func TestRiservatiNonValidi(t *testing.T) {
 	}
 }
 
-// La cartella di -arricchimento si sovrappone file per file a quella dei contenuti (#38, #39).
+// La cartella di GERBILLO_ARRICCHIMENTO si sovrappone file per file a quella dei contenuti (#38, #39).
 func TestLeggiContenutiArricchimentoSovrapposto(t *testing.T) {
 	dir, indice := contenutiProva(t)
 	sopra := t.TempDir()
@@ -166,10 +166,8 @@ func TestIndiceSlugNonValidi(t *testing.T) {
 			t.Errorf("avvisi senza %s:\n%s", atteso, avvisi)
 		}
 	}
-	conf := filepath.Join(dir, "gerbillo.toml")
-	os.WriteFile(conf, []byte("contenuti = \""+dir+"\"\n"), 0o644)
 	dist := filepath.Join(dir, "dist")
-	if err := build([]string{"-config", conf, "-indice", indice, "-dist", dist, "-base", "/g/"}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: dir, indice: indice, dist: dist, o: opzioniBuild{base: "/g/", pubblico: "https://progettodighe.it/gallery/", sito: "https://progettodighe.it/"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{filepath.Join(dir, "fuori"), filepath.Join(dist, "f", "rubata"), filepath.Join(dist, "senzabarra")} {
@@ -181,10 +179,8 @@ func TestIndiceSlugNonValidi(t *testing.T) {
 
 func TestBuild(t *testing.T) {
 	dir, indice := contenutiProva(t)
-	conf := filepath.Join(dir, "gerbillo.toml")
-	os.WriteFile(conf, []byte("contenuti = \""+dir+"\"\n"), 0o644)
 	dist := filepath.Join(dir, "dist")
-	if err := build([]string{"-config", conf, "-indice", indice, "-dist", dist, "-base", "/g/"}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: dir, indice: indice, dist: dist, o: opzioniBuild{base: "/g/", pubblico: "https://progettodighe.it/gallery/", sito: "https://progettodighe.it/"}}); err != nil {
 		t.Fatal(err)
 	}
 	leggi := func(p string) string {
@@ -306,14 +302,14 @@ func TestBuild(t *testing.T) {
 func TestPagineRimosseNellAnteprima(t *testing.T) {
 	dir, indice := contenutiProva(t)
 	prima, dopo := filepath.Join(t.TempDir(), "prima"), filepath.Join(t.TempDir(), "dopo")
-	if err := build([]string{"-contenuti", dir, "-indice", indice, "-dist", prima}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: dir, indice: indice, dist: prima}); err != nil {
 		t.Fatal(err)
 	}
 	os.MkdirAll(filepath.Join(dir, "arricchimento", "foto"), 0o755)
 	if err := os.WriteFile(filepath.Join(dir, "arricchimento", "foto", "3.yaml"), []byte("riservata: true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := build([]string{"-contenuti", dir, "-indice", indice, "-dist", dopo, "-confronta", prima}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: dir, indice: indice, dist: dopo, o: opzioniBuild{confronta: prima}}); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dopo, fileRimosse)); !strings.Contains(string(b), "f/3/index.html\n") {

@@ -19,7 +19,7 @@ func redazioneConIndice(t *testing.T) *redazione {
 	r.fileIndice = filepath.Join(t.TempDir(), "redazione.json")
 	dist := filepath.Join(t.TempDir(), "dist")
 	r.build = func() error {
-		return build([]string{"-contenuti", r.contenuti, "-indice", r.indice, "-dist", dist, "-redazione", r.fileIndice})
+		return eseguiBuild(configBuild{contenuti: r.contenuti, indice: r.indice, dist: dist, redazione: r.fileIndice})
 	}
 	r.dopoBuild = func() { r.caricaIndice() }
 	if err := r.build(); err != nil {
@@ -204,7 +204,7 @@ func TestAvvisiNellaHome(t *testing.T) {
 	}
 	r.fileIndice = filepath.Join(t.TempDir(), "redazione.json")
 	dist := filepath.Join(t.TempDir(), "dist")
-	if err := build([]string{"-contenuti", r.contenuti, "-indice", r.indice, "-dist", dist, "-redazione", r.fileIndice}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: r.contenuti, indice: r.indice, dist: dist, redazione: r.fileIndice}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.caricaIndice(); err != nil {

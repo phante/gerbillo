@@ -1,0 +1,9 @@
+contenuti = "/Users/phante/Siti/gerbillo-contenuti"
+
+[mysql]
+utente = "gerbillo_ro"
+password = "dB/DdwBlZ5FbGt/LXNnlJ5f6NiDXmHs7"
+socket = "/var/run/mysqld/mysqld.sock"
+
+[ssh]
+host = "ubuntu@prdi.it"

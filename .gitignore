@@ -1,6 +1,5 @@
 grezzo/
 __pycache__/
-gerbillo.toml
 dist/
 seme/
 e2e/node_modules/
@@ -9,3 +8,4 @@ e2e/playwright-report/
 e2e/.avvio.log
 e2e/.accesso.json
 backend/backend
+.env

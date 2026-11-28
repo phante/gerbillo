@@ -82,7 +82,7 @@ func TestBuildEntitaSenzaPagina(t *testing.T) {
 	// Una Foto con una sola Categoria non è più «Da classificare» (ADR 0019).
 	os.WriteFile(filepath.Join(dir, "arricchimento", "foto", "2.yaml"), []byte("slug: []\ncategories: [tecnica/turbine]\n"), 0o644)
 	dist := filepath.Join(dir, "dist")
-	if err := build([]string{"-contenuti", dir, "-indice", indice, "-dist", dist, "-base", "/g/"}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: dir, indice: indice, dist: dist, o: opzioniBuild{base: "/g/", pubblico: "https://progettodighe.it/gallery/", sito: "https://progettodighe.it/"}}); err != nil {
 		t.Fatal(err)
 	}
 	leggi := func(p string) string {
@@ -155,7 +155,7 @@ func TestBuildNonSoloDighe(t *testing.T) {
 		}
 	}
 	dist := filepath.Join(dir, "dist")
-	if err := build([]string{"-contenuti", dir, "-indice", indice, "-dist", dist, "-base", "/g/"}); err != nil {
+	if err := eseguiBuild(configBuild{contenuti: dir, indice: indice, dist: dist, o: opzioniBuild{base: "/g/", pubblico: "https://progettodighe.it/gallery/", sito: "https://progettodighe.it/"}}); err != nil {
 		t.Fatal(err)
 	}
 	leggi := func(p string) string {
@@ -290,15 +290,21 @@ func TestLeggiSitoSezioni(t *testing.T) {
 func TestBuildSenzaIndice(t *testing.T) {
 	dir, indice := contenutiProva(t)
 	conEntitaGallery(t, dir)
-	conf := filepath.Join(dir, "gerbillo.toml")
-	os.WriteFile(conf, []byte("contenuti = \""+dir+"\"\n"), 0o644)
 	dist := filepath.Join(dir, "dist")
-	for _, flag := range [][]string{nil, {"-indice", indice, "-senza-indice"}} {
-		if err := build(append([]string{"-config", conf, "-dist", dist, "-base", "/g/"}, flag...)); err == nil {
-			t.Errorf("build con %v riuscito", flag)
+	t.Setenv("GERBILLO_CONTENUTI", dir)
+	t.Setenv("GERBILLO_DIST", dist)
+	t.Setenv("GERBILLO_BASE", "/g/")
+	for _, c := range []struct {
+		indice string
+		args   []string
+	}{{"", nil}, {indice, []string{"-senza-indice"}}} {
+		t.Setenv("GERBILLO_INDICE", c.indice)
+		if err := build(c.args); err == nil {
+			t.Errorf("build con GERBILLO_INDICE=%q %v riuscito", c.indice, c.args)
 		}
 	}
-	if err := build([]string{"-config", conf, "-dist", dist, "-base", "/g/", "-senza-indice"}); err != nil {
+	t.Setenv("GERBILLO_INDICE", "")
+	if err := build([]string{"-senza-indice"}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(dist, "dighe", "pontesei", "index.html"))

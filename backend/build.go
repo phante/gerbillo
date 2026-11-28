@@ -24,8 +24,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/BurntSushi/toml"
 )
 
 //go:embed modelli
@@ -71,45 +69,58 @@ type opzioniBuild struct {
 	confronta string
 }
 
-// flag registra le opzioni del build. Il Backend le legge anche da seme/build.args, per
-// mostrare nella scheda le stesse immagini della Gallery (#55).
-func (o *opzioniBuild) flag(fs *flag.FlagSet) {
-	fs.StringVar(&o.confronta, "confronta", "", "Gallery già generata: scrive solo i file diversi (anteprima)")
-	fs.StringVar(&o.base, "base", "/gallery/", "prefisso degli URL")
-	fs.StringVar(&o.media, "media", "", "URL di albums/ di Coppermine al posto delle Varianti (anteprima)")
-	fs.StringVar(&o.pubblico, "pubblico", "https://progettodighe.it/gallery/", "URL pubblico della Gallery")
-	fs.StringVar(&o.sito, "sito", "https://progettodighe.it/", "URL del Sito principale")
-	fs.StringVar(&o.striscia, "striscia", "", "striscia dell'anteprima")
+// opzioniDaAmbiente legge le opzioni del build. Le usa anche il Backend, per mostrare nella
+// scheda le stesse immagini della Gallery (#55). I default sono quelli della produzione.
+func opzioniDaAmbiente() opzioniBuild {
+	return opzioniBuild{
+		base:     envOr("GERBILLO_BASE", "/gallery/"),
+		media:    os.Getenv("GERBILLO_ALBUMS_URL"), // anteprima: albums/ di Coppermine al posto delle Varianti
+		pubblico: envOr("GERBILLO_PUBBLICO", "https://progettodighe.it/gallery/"),
+		sito:     envOr("GERBILLO_SITO", "https://progettodighe.it/"),
+		striscia: os.Getenv("GERBILLO_STRISCIA"),
+	}
 }
 
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	conf := fs.String("config", "gerbillo.toml", "file di configurazione TOML")
-	indice := fs.String("indice", "", "Indice delle Entità (JSON)")
-	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza link al sito")
-	dist := fs.String("dist", "dist", "cartella di uscita")
-	arr := fs.String("arricchimento", "", "cartella sovrapposta al Livello di arricchimento (anteprima: dati/arricchimento)")
-	dirContenuti := fs.String("contenuti", "", "Repository dei contenuti, al posto di quello della configurazione")
+	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza GERBILLO_INDICE né link al sito")
+	confronta := fs.String("confronta", "", "Gallery già generata: scrive solo i file diversi (anteprima)")
 	redazione := fs.String("redazione", "", "file in cui scrivere l'indice della redazione per il Backend (#49)")
-	var o opzioniBuild
-	o.flag(fs)
 	fs.Parse(args)
-	var c configImporta
-	if *dirContenuti != "" {
-		c.Contenuti = *dirContenuti
-	} else if _, err := toml.DecodeFile(*conf, &c); err != nil {
+	var a ambiente
+	contenuti, dist := a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_DIST")
+	indice := ""
+	if !*senzaIndice {
+		indice = a.serve("GERBILLO_INDICE")
+	}
+	if err := a.errore(); err != nil {
 		return err
 	}
-	// Il flag esplicito: un -indice dimenticato toglierebbe in silenzio le Entità del sito.
-	if c.Contenuti == "" || (*indice != "") == *senzaIndice {
-		return errors.New("servono contenuti nella configurazione e uno solo fra -indice e -senza-indice")
+	// Il flag esplicito: un GERBILLO_INDICE dimenticato toglierebbe in silenzio le Entità del sito.
+	if *senzaIndice && os.Getenv("GERBILLO_INDICE") != "" {
+		return errors.New("uno solo fra GERBILLO_INDICE e -senza-indice")
 	}
+	o := opzioniDaAmbiente()
+	o.confronta = *confronta
+	return eseguiBuild(configBuild{contenuti: contenuti, dist: dist, indice: indice,
+		arricchimento: os.Getenv("GERBILLO_ARRICCHIMENTO"), redazione: *redazione, o: o})
+}
+
+// configBuild è quello che serve a un build: build lo legge dall'ambiente e dai flag.
+type configBuild struct {
+	contenuti, dist, indice, arricchimento string
+	redazione                              string // facoltativo: dove scrivere l'indice della redazione
+	o                                      opzioniBuild
+}
+
+func eseguiBuild(cb configBuild) error {
+	contenuti, dist, o := cb.contenuti, cb.dist, cb.o
 	inizio := time.Now()
-	cont, err := leggiContenuti(c.Contenuti, *indice, nuovoLivello(c.Contenuti, *arr))
+	cont, err := leggiContenuti(contenuti, cb.indice, nuovoLivello(contenuti, cb.arricchimento))
 	if err != nil {
 		return err
 	}
-	nuova := strings.TrimSuffix(*dist, "/") + ".nuova"
+	nuova := strings.TrimSuffix(dist, "/") + ".nuova"
 	os.RemoveAll(nuova)
 	if err := os.MkdirAll(nuova, 0o755); err != nil { // con -confronta può restare vuota
 		return err
@@ -119,20 +130,20 @@ func build(args []string) error {
 	if err := b.tutto(); err != nil {
 		return err
 	}
-	if *redazione != "" {
-		if err := b.scriviIndiceRedazione(*redazione); err != nil {
+	if cb.redazione != "" {
+		if err := b.scriviIndiceRedazione(cb.redazione); err != nil {
 			return err
 		}
 	}
 	if err := b.scriviRimosse(); err != nil {
 		return err
 	}
-	vecchia := strings.TrimSuffix(*dist, "/") + ".vecchia"
+	vecchia := strings.TrimSuffix(dist, "/") + ".vecchia"
 	os.RemoveAll(vecchia)
-	if err := os.Rename(*dist, vecchia); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Rename(dist, vecchia); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := os.Rename(nuova, *dist); err != nil {
+	if err := os.Rename(nuova, dist); err != nil {
 		return err
 	}
 	os.RemoveAll(vecchia)
