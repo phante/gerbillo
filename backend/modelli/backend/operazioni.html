@@ -1,7 +1,7 @@
 {{define "operazioni"}}{{template "testa" .}}
 {{with .Corpo}}
 {{if .Errore}}<p class="esito errore">{{.Errore}}</p>{{end}}
-<p class="nota mt0">Le modifiche fatte da Gerbillo, dalla più recente. «Annulla» riporta le Foto allo stato di prima, con un commit nuovo.</p>
+<p class="nota mt0">Le modifiche fatte da Gerbillo, dalla più recente. «Annulla» riporta le Foto e le Entità allo stato di prima, con un commit nuovo.</p>
 {{range .Operazioni}}{{template "operazione" .}}{{else}}<p>Nessuna operazione.</p>{{end}}
 {{end}}
 {{template "piede" .}}{{end}}
@@ -12,11 +12,12 @@
     <span class="nota">{{.Quando}} · {{.Autore}} · <code>{{.Breve}}</code></span>
   </header>
   {{if .Campi}}<p class="mv1">Campi: {{.Campi}}</p>{{end}}
-  <p class="mv1">{{range $i, $p := .Mostrate}}{{if $i}}, {{end}}<a class="link blue" href="foto/{{$p}}">{{$p}}</a>{{end}}{{if .Altre}} e altre {{.Altre}}{{end}}</p>
+  {{if .Pid}}<p class="mv1">{{range $i, $p := .Mostrate}}{{if $i}}, {{end}}<a class="link blue" href="foto/{{$p}}">{{$p}}</a>{{end}}{{if .Altre}} e altre {{.Altre}}{{end}}</p>{{end}}
+  {{if .Entita}}<p class="mv1">{{range $i, $e := .Entita}}{{if $i}}, {{end}}<a class="link blue" href="entita/{{$e}}">{{$e}}</a>{{end}}</p>{{end}}
   {{if .AnnullataDa}}<p class="nota mv1">Annullata da <code>{{slice .AnnullataDa 0 7}}</code>.</p>{{end}}
   {{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>{{end}}
   {{if .Errore}}<div class="esito errore" role="alert"><p class="ma0">{{.Errore}}</p>
-    {{with .CambiateDopo}}<p class="ma0 mt1">{{range $i, $p := .}}{{if $i}}, {{end}}<a class="link" href="foto/{{$p}}">{{$p}}</a>{{end}}</p>{{end}}</div>{{end}}
+    {{with .CambiateDopo}}<p class="ma0 mt1">{{range $i, $p := .}}{{if $i}}, {{end}}<a class="link" href="{{if pidValido $p}}foto{{else}}entita{{end}}/{{$p}}">{{$p}}</a>{{end}}</p>{{end}}</div>{{end}}
   {{if .Annullabile}}<button class="pulsante pulsante-secondario mt2" hx-post="operazioni/{{.Hash}}/annulla" hx-target="closest article" hx-swap="outerHTML"
-    hx-confirm="Annullare questa operazione su {{len .Pid}} Foto?">Annulla</button>{{end}}
+    hx-confirm="Annullare questa operazione{{if .Pid}} su {{len .Pid}} Foto{{end}}?">Annulla</button>{{end}}
 </article>{{end}}

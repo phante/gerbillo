@@ -1,0 +1,60 @@
+{{/* Entità (#62): l'elenco delle due fonti, con «Senza pagina» per quelle della sola Gallery,
+     da cui partire per scrivere le pagine del sito. */}}
+{{define "entita"}}{{template "testa" .}}
+{{with .Corpo}}
+<nav class="scelte mb2" aria-label="Filtro">
+  <a class="scelta{{if not .SenzaPagina}} attiva{{end}}" href="entita/"{{if not .SenzaPagina}} aria-current="true"{{end}}>Tutte</a>
+  <a class="scelta{{if .SenzaPagina}} attiva{{end}}" href="entita/?senza-pagina=1"{{if .SenzaPagina}} aria-current="true"{{end}}>Senza pagina</a>
+</nav>
+<details class="riquadro">
+  <summary class="b pointer">Crea un'Entità</summary>
+  <form class="modulo mt2" method="post" action="entita/nuova">
+    <div class="campo"><label for="sezione">Tipo</label>
+      <select id="sezione" name="sezione">{{range .Sezioni}}<option value="{{.}}">{{.}}</option>{{end}}</select></div>
+    <div class="campo"><label for="nome">Nome</label><input id="nome" name="nome" required autocomplete="off"></div>
+    <div class="campo"><label for="geolocation.coords">Punto geografico</label>{{template "campo-punto" (dict "Valore" "")}}</div>
+    <p class="nota">Lo Slug lo genera Gerbillo da tipo e nome. Stato, regione e provincia li propone {{template "attribuzione-nominatim"}}.</p>
+    <button class="pulsante">Crea</button>
+  </form>
+</details>
+<p class="mt3"><b>{{len .Righe}}</b> Entità</p>
+<ul class="lista-entita">{{range .Righe}}
+  <li class="riquadro"><a class="link blue b" href="entita/{{.Slug}}">{{.Nome}}</a>
+    <span class="nota">{{.Sezione}}{{if .Aree}} · {{.Aree}}{{end}} · {{.Foto}} Foto{{if .SenzaPagina}} · senza pagina{{end}}</span></li>{{end}}
+</ul>
+{{end}}
+{{template "piede" .}}{{end}}
+
+{{define "attribuzione-nominatim"}}<a class="link" href="https://nominatim.org/">Nominatim</a> su dati © <a class="link" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>{{end}}
+
+{{define "entita-scheda"}}{{template "testa" .}}
+{{with .Corpo}}
+<nav class="naviga" aria-label="Entità"><a class="link blue" href="entita/">← Entità</a>
+  <span class="nota"><code>{{.Slug}}</code> · {{.Foto}} Foto</span><span class="flex-auto"></span>
+  <a class="link blue" href="{{.Pubblica}}">Pagina pubblica</a></nav>
+{{if .Errore}}<p class="esito errore" role="alert">{{.Errore}}</p>{{end}}
+{{if .Salvato}}<p class="esito ok" role="status">{{.Salvato}}</p>{{end}}
+{{if .Avviso}}<p class="esito errore" role="status">{{.Avviso}}</p>{{end}}
+{{if .Modificabile}}<form class="modulo" method="post">
+  <div class="campo"><label for="title">Nome</label><input id="title" name="title" value="{{.Nome}}" required></div>
+  <div class="campo"><label for="geolocation.coords">Punto geografico</label>{{template "campo-punto" (dict "Valore" .Punto)}}</div>
+  {{$p := .Proposte}}
+  <div class="campo"><label for="stato">Stato</label><input id="stato" name="stato" value="{{.Stato}}">{{template "proposta" (dict "Proposte" $p "Campo" "stato")}}</div>
+  <div class="campo"><label for="regione">Regione</label><input id="regione" name="regione" value="{{.Regione}}">{{template "proposta" (dict "Proposte" $p "Campo" "regione")}}</div>
+  <div class="campo"><label for="provincia">Provincia</label><input id="provincia" name="provincia" value="{{.Provincia}}">{{template "proposta" (dict "Proposte" $p "Campo" "provincia")}}</div>
+  <p class="nota">Le aree le propone {{template "attribuzione-nominatim"}} dal Punto: il valore scritto a mano vince.</p>
+  <div class="campo"><label for="aliases">Alias</label><textarea id="aliases" name="aliases" rows="2">{{.Alias}}</textarea>
+    <p class="nota mt0">Slug vecchi, uno per riga: rimandano a questa Entità.</p></div>
+  <div class="flex gap2"><button class="pulsante">Salva</button>
+    <button class="pulsante pulsante-secondario" name="azione" value="ricalcola">Ricalcola dal punto</button></div>
+</form>
+{{else}}<dl class="coppie">
+  <dt>Aree</dt><dd>{{.Provincia}} {{.Regione}} {{.Stato}}</dd>
+  <dt>Punto</dt><dd>{{if .Punto}}{{.Punto}}{{else}}—{{end}}</dd>
+</dl>
+<p class="nota">Ha una pagina sul Sito principale: si modifica lì.</p>{{end}}
+{{end}}
+{{template "piede" .}}{{end}}
+
+{{define "proposta"}}{{$c := .Campo}}{{range .Proposte}}{{if eq .Campo $c}}<p class="nota mt0">Nominatim propone «{{.Valore}}».
+  <button type="button" class="link blue bn bg-transparent pointer pa0 underline" onclick="this.closest('.campo').querySelector('input').value = {{.Valore}}">Usa</button></p>{{end}}{{end}}{{end}}

@@ -13,7 +13,7 @@ import (
 )
 
 // Rotte che rispondono senza utente: i reindirizzamenti alla barra, i file statici e l'uscita.
-var rotteSenzaUtente = []string{"/admin", "/admin/foto", "/admin/statico/", "/admin/esci"}
+var rotteSenzaUtente = []string{"/admin", "/admin/foto", "/admin/entita", "/admin/statico/", "/admin/esci"}
 
 // rotteRegistrate legge da backend.go i percorsi che rotteBackend registra: una rotta
 // nuova entra nel test da sola (#92).

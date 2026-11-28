@@ -60,7 +60,7 @@ func (r *redazione) vociNote() *vociNote {
 		}
 	}
 	if old := r.cache.voci; old != nil && old.entitaLette {
-		v.entita, v.perSlug, v.tagSito, v.entitaLette = old.entita, old.perSlug, old.tagSito, true // le Entità non cambiano: il Backend non le scrive ancora (#62)
+		v.entita, v.perSlug, v.tagSito, v.entitaLette = old.entita, old.perSlug, old.tagSito, true // le Entità cambiano solo con una scrittura del Backend, che svuota la cache (#62)
 	} else if u, err := leggiEntita(r.contenuti, r.indice, nuovoLivello(r.contenuti, "")); err != nil {
 		log.Printf("Entità: %v", err)
 	} else {

@@ -48,7 +48,9 @@ func TestStaticiBackend(t *testing.T) {
 	} else if d, _ := io.ReadAll(z); !strings.Contains(string(d), "htmx") {
 		t.Error("htmx in gzip: contenuto sbagliato")
 	}
-	esterno := regexp.MustCompile(`(src|href)="(https?:)?//`)
+	// Solo i tag che caricano qualcosa: un link <a> verso un altro sito (l'attribuzione di
+	// OpenStreetMap) non carica nulla.
+	esterno := regexp.MustCompile(`<(script|link|img|iframe|source)\b[^>]*\b(src|href)="(https?:)?//`)
 	for _, m := range modelliBackend.Templates() {
 		if m.Tree != nil && esterno.MatchString(m.Tree.Root.String()) {
 			t.Errorf("il modello %s carica risorse da un altro dominio", m.Name())
