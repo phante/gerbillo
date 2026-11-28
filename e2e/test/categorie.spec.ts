@@ -8,7 +8,9 @@ test('Vista per Categoria', async ({ page }) => {
   await page.locator('main a[href*="/categorie/"]').first().click();
   await expect(page).toHaveURL(/\/categorie\/[^/]+\/$/);
   await page.locator('a[href*="/f/"]').first().click();
-  await expect(page.getByText('Categorie:')).toBeVisible();
-  await page.locator('.grid-row', { hasText: 'Categorie:' }).locator('a').first().click();
+  // Sul telefono l'etichetta «Categorie:» è nascosta dal CSS, come le altre: conta il link.
+  const link = page.locator('.grid-row', { hasText: 'Categorie:' }).locator('a').first();
+  await expect(link).toBeVisible();
+  await link.click();
   await expect(page).toHaveURL(/\/categorie\//);
 });
