@@ -155,3 +155,7 @@ fieldset.riquadro { min-width: 0; }
 /* Elenco delle Entità (#62): una scheda per riga, anche sul telefono. */
 .lista-entita { list-style: none; padding: 0; margin: 0; }
 .lista-entita li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; margin-bottom: .5rem; }
+
+/* Pagina d'accesso: i modi d'ingresso affiancati sul computer, in colonna sul telefono. */
+.accessi { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.accessi .riquadro { margin: 0; }

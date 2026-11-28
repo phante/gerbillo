@@ -89,16 +89,9 @@ func conPermesso(uc utenteCorrente, permesso string, h http.HandlerFunc) http.Ha
 
 // nonModeratore dice con chi si è entrati e offre di uscire: nell'anteprima serve a cambiare utente.
 func nonModeratore(w http.ResponseWriter, r *http.Request, u *utente) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusForbidden)
-	fmt.Fprintf(w, paginaBreve("Serve un Moderatore", `Sei entrato come %s (%s): serve un Moderatore. <a href="%sesci">Esci</a>`),
-		template.HTMLEscapeString(u.Nome), template.HTMLEscapeString(strings.Join(u.Gruppi, ", ")), radice(r))
-}
-
-// paginaBreve è una pagina di una riga, per chi non vede il Backend.
-func paginaBreve(titolo, corpo string) string {
-	return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>` + titolo + `</title>` +
-		`<div style="font:16px system-ui;margin:2em">` + corpo + `</div>`
+	pagina(w, r, http.StatusForbidden, "Serve un Moderatore", fmt.Sprintf(`<p>Sei entrato come <b>%s</b> (%s): questa pagina è per i Moderatori.</p>`+
+		`<p><a class="pulsante pulsante-secondario" href="esci">Esci</a> <a class="link blue ml2" href="../">Torna alla Gallery</a></p>`,
+		template.HTMLEscapeString(u.Nome), template.HTMLEscapeString(strings.Join(u.Gruppi, ", "))))
 }
 
 // cookieModeratore segnala alla Gallery pubblica che chi guarda è un Moderatore, per mostrare
@@ -118,8 +111,8 @@ func esci(uc utenteCorrente) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		uc.Esci(w, r)
 		http.SetCookie(w, &http.Cookie{Name: cookieModeratore, Value: "", Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode})
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, paginaBreve("Uscito", `Sei uscito: la Gallery non mostra più «Modifica». <a href="../">Torna alla Gallery</a> · <a href="./">Rientra nel Backend</a>`))
+		pagina(w, r, http.StatusOK, "Sei uscito", `<p>La Gallery non mostra più «Modifica».</p>`+
+			`<p><a class="pulsante" href="../">Torna alla Gallery</a> <a class="link blue ml2" href="./">Rientra nel Backend</a></p>`)
 	}
 }
 
@@ -219,14 +212,14 @@ func (l *linkAnteprima) Utente(r *http.Request) *utente {
 	return l.utenteScelto(c.Value)
 }
 
-func (l *linkAnteprima) invito(r *http.Request) (string, bool) {
-	return "Per entrare apri il link di accesso che arriva su Telegram.", !l.entrato(r)
+func (l *linkAnteprima) invito(r *http.Request) (paginaAccesso, bool) {
+	return paginaAccesso{Telegram: true}, !l.entrato(r)
 }
 
 // Accedi rimanda al link di Telegram, poi chiede con chi entrare. La scelta torna alla stessa pagina.
 func (l *linkAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
-	if testo, ospite := l.invito(r); ospite {
-		pagina(w, http.StatusUnauthorized, "Accedi", testo)
+	if p, ospite := l.invito(r); ospite {
+		mostraAccesso(w, r, p)
 		return
 	}
 	if scelta := r.PostFormValue(campoAnteprima); r.Method == http.MethodPost && l.utenteScelto(scelta) != nil {
@@ -236,10 +229,11 @@ func (l *linkAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
 	}
 	var bottoni strings.Builder
 	for _, s := range utentiAnteprima {
-		fmt.Fprintf(&bottoni, `<p><button name="%s" value="%s">%s</button></p>`, campoAnteprima, s.chiave, s.etichetta)
+		fmt.Fprintf(&bottoni, `<button class="pulsante pulsante-secondario" name="%s" value="%s">%s</button> `, campoAnteprima, s.chiave, s.etichetta)
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, paginaBreve("Con chi entri?", `<h1>Con chi entri?</h1><form method="post">`+bottoni.String()+`</form>`))
+	// Senza action la scelta torna a questa pagina, con la query: <base> non conta per l'action vuota.
+	pagina(w, r, http.StatusOK, "Con chi entri?", `<p class="nota">Anteprima di sviluppo: scegli un utente di prova. Con «Esci» si cambia.</p>`+
+		`<form method="post" class="flex flex-wrap gap2">`+bottoni.String()+`</form>`)
 }
 
 // Esci toglie solo la scelta: il cookie di accesso resta, e rientrando si sceglie di nuovo.

@@ -15,7 +15,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"html/template"
 	"log"
 	"net"
@@ -325,22 +324,15 @@ func (m *accessoMail) esci(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookieSessione, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
-func pagina(w http.ResponseWriter, codice int, titolo, corpo string) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(codice)
-	fmt.Fprint(w, paginaBreve(titolo, corpo))
-}
 
 // entra risponde a /admin/entra: il modulo con la mail in GET, la richiesta del link in POST.
 func (m *accessoMail) entra(w http.ResponseWriter, r *http.Request) {
+	c := paginaAccesso{Mail: true}
 	if r.Method == http.MethodPost {
 		m.chiedi(r.PostFormValue("email"), ipDi(r))
-		pagina(w, http.StatusOK, "Controlla la mail", "<p>"+rispostaRichiesta+"</p>")
-		return
+		c.Esito = rispostaRichiesta
 	}
-	pagina(w, http.StatusOK, "Entra con la mail", `<h1>Entra con la mail</h1><form method="post">`+
-		`<p><label for="email">La tua mail</label><br><input type="email" id="email" name="email" required autocomplete="email"></p>`+
-		`<p><small>`+notaPrivacy+`</small></p><p><button>Mandami il link</button></p></form>`)
+	mostraPagina(w, r, "accedi", "Entra con la mail", c)
 }
 
 // link risponde a /admin/entra/link?t=…: la GET mostra «Entra» senza consumare il token, il
@@ -349,16 +341,16 @@ func (m *accessoMail) link(w http.ResponseWriter, r *http.Request) {
 	t := r.FormValue("t")
 	if r.Method != http.MethodPost {
 		if !m.valido(t) {
-			pagina(w, http.StatusOK, "Link scaduto", `<p>Il link non vale più. <a href="../entra">Chiedine un altro</a>.</p>`)
+			pagina(w, r, http.StatusOK, "Link scaduto", `<p>Il link non vale più. <a href="../entra">Chiedine un altro</a>.</p>`)
 			return
 		}
-		pagina(w, http.StatusOK, "Entra", `<form method="post"><input type="hidden" name="t" value="`+template.HTMLEscapeString(t)+
+		pagina(w, r, http.StatusOK, "Entra", `<form method="post"><input type="hidden" name="t" value="`+template.HTMLEscapeString(t)+
 			`"><button>Entra</button></form>`)
 		return
 	}
 	email, ok := m.consuma(r.PostFormValue("t"))
 	if !ok {
-		pagina(w, http.StatusOK, "Link scaduto", `<p>Il link non vale più. <a href="../entra">Chiedine un altro</a>.</p>`)
+		pagina(w, r, http.StatusOK, "Link scaduto", `<p>Il link non vale più. <a href="../entra">Chiedine un altro</a>.</p>`)
 		return
 	}
 	e, err := m.esternoDi(email)
@@ -402,7 +394,7 @@ func (m *accessoMail) profilo(w http.ResponseWriter, r *http.Request) {
 		"subject": {"Cancellazione dell'account di Gerbillo"},
 		"body":    {"Chiedo di cancellare il mio account di Gerbillo (" + e.ID + ") e la mia mail."},
 	}.Encode(), "+", "%20")
-	pagina(w, http.StatusOK, titolo, `<h1>`+titolo+`</h1>`+esito+`<form method="post">`+
+	pagina(w, r, http.StatusOK, titolo, `<h1>`+titolo+`</h1>`+esito+`<form method="post">`+
 		`<p><label for="nome">Nome che compare sulle tue Foto</label><br><input id="nome" name="nome" maxlength="60" required value="`+
 		template.HTMLEscapeString(e.Name)+`"></p><p><button>Salva</button></p></form>`+
 		`<p><small>`+notaPrivacy+`</small></p>`+
@@ -422,17 +414,32 @@ func (c conMail) Utente(r *http.Request) *utente {
 	return c.altro.Utente(r)
 }
 
+// paginaAccesso è la pagina per chi non è entrato: i modi d'ingresso disponibili.
+type paginaAccesso struct {
+	Telegram bool   // anteprima: il link «Entra nel Backend» su Telegram
+	Forum    string // la pagina di accesso del forum
+	Mail     bool   // il link via mail (#142)
+	Esito    string // dopo la richiesta del link via mail
+	Privacy  string
+}
+
 // invitante è un fornitore che sa dire a un ospite come entrare; ospite è falso quando la
 // richiesta non è di un ospite, per esempio nell'anteprima dopo il link, alla scelta dell'utente.
 type invitante interface {
-	invito(r *http.Request) (html string, ospite bool)
+	invito(r *http.Request) (p paginaAccesso, ospite bool)
+}
+
+func mostraAccesso(w http.ResponseWriter, r *http.Request, p paginaAccesso) {
+	p.Privacy = notaPrivacy
+	mostraPaginaCon(w, r, http.StatusUnauthorized, "accedi", "Entra in Gerbillo", p)
 }
 
 // Accedi offre a un ospite il forum (o il link dell'anteprima) e la mail.
 func (c conMail) Accedi(w http.ResponseWriter, r *http.Request) {
 	if inv, ok := c.altro.(invitante); ok && c.m.utente(r) == nil {
-		if testo, ospite := inv.invito(r); ospite {
-			pagina(w, http.StatusUnauthorized, "Accedi", testo+` Senza account del forum: <a href="`+radice(r)+`entra">entra con la mail</a>.`)
+		if p, ospite := inv.invito(r); ospite {
+			p.Mail = true
+			mostraAccesso(w, r, p)
 			return
 		}
 	}

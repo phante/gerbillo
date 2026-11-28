@@ -199,7 +199,7 @@ func TestAccediConMail(t *testing.T) {
 	c := conMail{m, l}
 	w := httptest.NewRecorder()
 	c.Accedi(w, httptest.NewRequest("GET", "/admin/foto/", nil))
-	if b := w.Body.String(); w.Code != http.StatusUnauthorized || !strings.Contains(b, "Telegram") || !strings.Contains(b, `href="../entra"`) {
+	if b := w.Body.String(); w.Code != http.StatusUnauthorized || !strings.Contains(b, "Telegram") || !strings.Contains(b, `action="entra"`) {
 		t.Errorf("ospite: HTTP %d: %s", w.Code, b)
 	}
 	r := httptest.NewRequest("GET", "/admin/", nil)

@@ -675,15 +675,10 @@ func (b *builder) bussola(perEntita map[string][]*fotoPubblicata, slugs []string
 	return b.scrivi("bussola", paginaSito{Titolo: "Gallery", Corpo: corpo})
 }
 
-// percorsoContributore è la cartella della Vista per Contributore: per il forum il solo user_id,
-// come prima dell'id stringa (contributori/25/); per gli altri fornitori l'id con «-» al posto
-// di «:» (contributori/mail-<ULID>/), deciso il 28/11/2026.
-func percorsoContributore(id string) string {
-	if n, ok := strings.CutPrefix(id, "forum:"); ok {
-		return n
-	}
-	return strings.ReplaceAll(id, ":", "-")
-}
+// percorsoContributore è la cartella della Vista per Contributore: l'id così com'è,
+// contributori/forum:25/ e contributori/mail:<ULID>/ (deciso il 28/11/2026). I link sono
+// percorsi assoluti, così «forum:» non si legge come uno schema di URL.
+func percorsoContributore(id string) string { return id }
 
 func (b *builder) elencoContributori(ids []string, nomi map[string]string, per map[string][]*fotoPubblicata, casa voce) error {
 	var v []voce
