@@ -3,9 +3,8 @@
 // accesso di Telegram) i test girano su un Backend già avviato, per esempio l'anteprima:
 //   E2E_URL=https://dev.progettodighe.it/gerbillo/ E2E_LINK='…' npx playwright test
 import { defineConfig, devices } from '@playwright/test';
-import { statoAccesso } from './accesso';
+import { porta, statoAccesso } from './accesso';
 
-const porta = process.env.PORTA || '8091';
 const portaMedia = process.env.PORTA_MEDIA || '8092'; // e2e/media-finto.mjs, al posto di progettodighe.it
 const remoto = process.env.E2E_URL;
 const base = remoto || `http://127.0.0.1:${porta}/gerbillo/`;
@@ -36,7 +35,9 @@ export default defineConfig({
     {
       command: './avvia.sh',
       url: `http://127.0.0.1:${porta}/gerbillo/admin/statico/backend.css`,
-      reuseExistingServer: !process.env.CI,
+      // Mai riusato: ogni giro parte da un Repository dei contenuti nuovo. Se la porta è occupata
+      // (un giro interrotto) Playwright si ferma invece di usare dati sporchi.
+      reuseExistingServer: false,
       timeout: 120_000,
       env: { PORTA: porta, PORTA_MEDIA: portaMedia },
     },

@@ -17,6 +17,14 @@ L'anteprima dev di Gerbillo su `dev.progettodighe.it/gerbillo/`, con i soli dati
 - `testdata/arricchimento/` è il Livello di arricchimento dei dati di test, con la stessa struttura di quello vero (`mappature.yaml`, `foto/<pid>.yaml`, Entità senza pagina in `entita/<sezione>/<nome>.yaml`). È un dato di test, non una fonte: l'anteprima e gli e2e lo applicano con `importa -arricchimento` e `build -arricchimento` (#38, #39, #134).
 - Test (ADR 0017): `go test ./...` in `backend/`, con e senza `-tags migrazione`; quelli end-to-end con `scripts/anteprima-gallery.sh` (una volta, scrive `dist/` e `seme/`) e poi `npm ci && npx playwright test` in `e2e/`. Prima di un merge su `main` devono essere verdi.
 
+## In locale
+
+Prima di PR e push si prova sul Mac con `scripts/locale.sh` (o `mise run …`). Lo script toglie dall'ambiente le `GERBILLO_*` di `.env`, tranne le `GERBILLO_SMTP_*`: niente tunnel né password del MySQL di produzione.
+
+- `mise run data`: MySQL con il dump in docker o podman (`scripts/mysql-locale.sh`), poi `dist/` e `seme/` come il job test della CI, con le immagini del server finto (`e2e/media-finto.mjs`). Si rifà quando cambiano `testdata/` o il build.
+- `mise run start`: il Backend su `http://127.0.0.1:8091/gerbillo/`, per le prove a mano. Air (in `mise.toml`, configurato in `.air.toml`) lo ricompila e lo riavvia a ogni modifica di `backend/`, con dati di test nuovi. Il link di accesso è la riga `accesso:` del log, e resta lo stesso fino a Ctrl-C, che lo ferma. La pagina d'accesso è quella della produzione: il pulsante del forum (che senza bridge non fa entrare) e la mail, con la casella vera dell'anteprima. Le `GERBILLO_SMTP_*` di `/etc/gerbillo-dev.env` vanno in `.env`, e per provare si chiede il link per `gallery@progettodighe.it`.
+- `mise run verify`: i controlli del job test della CI (vet, staticcheck, `go test -race`, il test del bridge, Playwright). Richiede `data` e il MySQL acceso. Playwright avvia un Backend suo su `8093`, con dati nuovi, e lo spegne alla fine: `start` può restare acceso. Anche `npx playwright test` da solo, in `e2e/`, usa `8093`.
+
 ## Anteprima
 
 - Ogni push avvia GitHub Actions (`.github/workflows/anteprima.yml`), che pubblica `ghcr.io/phante/gerbillo:dev`. Su Telegram arriva un messaggio solo se la build fallisce; se riesce, l'avviso è il messaggio con il link di accesso nuovo, mandato dal container quando riparte con l'immagine aggiornata (riporta branch e commit).

@@ -1,17 +1,20 @@
 // Accesso degli e2e (#141): apre il link di accesso, sceglie l'Amministratore e salva i cookie in
 // .accesso.json, che playwright.config.ts usa per tutti i test. In locale il link è nel log di
-// avvia.sh (.avvio.log); su un Backend remoto si passa con E2E_LINK.
+// avvia.sh (.avvio-<porta>.log); su un Backend remoto si passa con E2E_LINK.
 import { chromium, type FullConfig } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const statoAccesso = join(__dirname, '.accesso.json');
+// Il Backend dei test ha una porta sua: 8091 è di `mise run start`, che così resta acceso.
+export const porta = process.env.PORTA || '8093';
 
 export default async function (config: FullConfig) {
   let link = process.env.E2E_LINK;
   if (!link) {
-    const righe = readFileSync(join(__dirname, '.avvio.log'), 'utf8').match(/accesso: \S+/g);
-    if (!righe) throw new Error('nessun link di accesso in .avvio.log');
+    const log = `.avvio-${porta}.log`;
+    const righe = readFileSync(join(__dirname, log), 'utf8').match(/accesso: \S+/g);
+    if (!righe) throw new Error(`nessun link di accesso in ${log}`);
     link = righe[righe.length - 1].slice('accesso: '.length);
   }
   process.env.E2E_LINK = link; // per utenti.spec.ts
