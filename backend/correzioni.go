@@ -147,8 +147,12 @@ func (r *redazione) proponi(pid string, modulo map[string]string, nota string, u
 	c := &correzione{ID: nuovoULID(time.Now()), Pid: pid, Stato: statoAperta, Creata: time.Now(), Campi: campi, Nota: strings.TrimSpace(nota)}
 	c.Autore.ID, c.Autore.Nome = u.ID, u.Nome
 	r.correzioni.mu.Lock()
-	defer r.correzioni.mu.Unlock()
-	return false, r.correzioni.scrivi(c)
+	err = r.correzioni.scrivi(c)
+	r.correzioni.mu.Unlock()
+	if err == nil {
+		r.controllaCoda()
+	}
+	return false, err
 }
 
 // approva applica i campi scelti, con i valori eventualmente ritoccati dal Moderatore.

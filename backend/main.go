@@ -139,7 +139,7 @@ func serve() error {
 	} else if s != nil {
 		go s.gira(ogni)
 	}
-	// Ogni giorno: riepilogo della coda delle Correzioni all'admin, e account cancellati (#46).
+	// Ogni giorno: le Correzioni degli account cancellati si chiudono (#46).
 	if red != nil && red.correzioni != nil {
 		var my *configMySQL
 		if os.Getenv("GERBILLO_MYSQL_USER") != "" {
@@ -154,6 +154,9 @@ func serve() error {
 	var righe []rigaAvvio
 	if red != nil && red.copie != nil {
 		righe = red.copie.controlla()
+	}
+	if red != nil {
+		righe = append(righe, red.rigaCoda()...)
 	}
 	mandaAvvio(link, righe)
 	if red != nil && red.copie != nil {

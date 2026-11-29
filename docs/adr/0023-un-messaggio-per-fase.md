@@ -13,7 +13,7 @@ Un messaggio del bot Telegram arriva subito come notifica, e l'admin sa che chie
 - **Un messaggio Telegram ha tutto in un colpo solo, ed è conciso.** Contiene le informazioni importanti, messe in evidenza, senza testo di contorno. Non deve servire un secondo messaggio per capire il primo.
 - **Una procedura o una fase logicamente unica manda un messaggio solo.** Esempi:
   - i controlli all'avvio: il link di accesso, lo stato degli store e quello che si aggiungerà in futuro;
-  - una richiesta di moderazione;
+  - una coda di moderazione diventata lunga: una coda normale non avvisa, la si smaltisce;
   - il riepilogo del giorno.
   Ogni voce in più è una riga del messaggio, non un messaggio in più.
 - **Un messaggio che controlla qualcosa ha una riga per voce, con ✅ o ❌ davanti.** Così si vede subito cosa non va. Il messaggio di avvio è in `backend/avvio.go`.

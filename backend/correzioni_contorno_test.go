@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -59,5 +61,48 @@ func TestCorrezioniAccountCancellato(t *testing.T) {
 		if (c.Stato == statoRifiutata) != chiusa || (chiusa && c.Motivo != "account cancellato") {
 			t.Errorf("%s: %s %q", c.Autore.ID, c.Stato, c.Motivo)
 		}
+	}
+}
+
+// Una coda normale non avvisa; arrivata a sogliaCoda, un Telegram solo. Dopo un riavvio la coda
+// lunga è una riga del messaggio di avvio, e non arriva un altro messaggio (ADR 0023).
+func TestCodaLunga(t *testing.T) {
+	var messaggi []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		messaggi = append(messaggi, req.FormValue("text"))
+		w.Write([]byte(`{"ok":true,"result":{"message_id":1}}`))
+	}))
+	defer s.Close()
+	vecchia := apiTelegram
+	apiTelegram = s.URL
+	defer func() { apiTelegram = vecchia }()
+	t.Setenv("GERBILLO_TELEGRAM_TOKEN", "TOK")
+	t.Setenv("GERBILLO_TELEGRAM_CHAT_ID", "7")
+
+	r := redazioneCorrezioni(t)
+	proponi := func(i int) {
+		u := &utente{ID: fmt.Sprintf("forum:%d", 100+i%2), Nome: "x", Permessi: []string{permessoUpload}}
+		if _, err := r.proponi("4", map[string]string{"title": fmt.Sprintf("t%d", i)}, "", u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range sogliaCoda - 1 {
+		proponi(i)
+	}
+	if len(messaggi) != 0 {
+		t.Fatalf("coda normale: %q", messaggi)
+	}
+	proponi(sogliaCoda)
+	proponi(sogliaCoda + 1)
+	if len(messaggi) != 1 || !strings.Contains(messaggi[0], fmt.Sprintf("lunga, %d in attesa", sogliaCoda)) {
+		t.Fatalf("coda lunga: %q", messaggi)
+	}
+	r.codaLunga.Store(false) // un riavvio
+	if righe := r.rigaCoda(); len(righe) != 1 || righe[0].ok {
+		t.Errorf("riga di avvio %v", righe)
+	}
+	proponi(sogliaCoda + 2)
+	if len(messaggi) != 1 {
+		t.Errorf("dopo il riavvio: %q", messaggi)
 	}
 }

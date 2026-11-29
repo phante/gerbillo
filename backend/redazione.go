@@ -110,6 +110,7 @@ type redazione struct {
 	nominatim *nominatim // nil: le aree delle Entità non si propongono (#62)
 
 	correzioni *archivioCorrezioni // nil senza GERBILLO_STATE: niente Correzioni (#45)
+	codaLunga  atomic.Bool         // già avvisato che la coda supera sogliaCoda (ADR 0023)
 
 	mu              sync.Mutex
 	inCorso, ancora bool
