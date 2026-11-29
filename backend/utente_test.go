@@ -113,7 +113,7 @@ func TestLinkAnteprima(t *testing.T) {
 	}
 	w = httptest.NewRecorder()
 	l.Accedi(w, r)
-	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Telegram") {
+	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Entra in Gerbillo") {
 		t.Errorf("Accedi senza accesso: HTTP %d: %s", w.Code, w.Body)
 	}
 	falso := httptest.NewRequest("GET", "/admin/", nil)

@@ -5,6 +5,7 @@ package main
 // accesso di Telegram, con il bridge phpBB (bridge.go, #66) è l'utente della sessione del forum.
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -91,7 +92,7 @@ func conPermesso(uc utenteCorrente, permesso string, h http.HandlerFunc) http.Ha
 func nonModeratore(w http.ResponseWriter, r *http.Request, u *utente) {
 	pagina(w, r, http.StatusForbidden, "Serve un Moderatore", fmt.Sprintf(`<p>Sei entrato come <b>%s</b> (%s): questa pagina è per i Moderatori.</p>`+
 		`<p><a class="pulsante pulsante-secondario" href="esci">Esci</a> <a class="link blue ml2" href="../">Torna alla Gallery</a></p>`,
-		template.HTMLEscapeString(u.Nome), template.HTMLEscapeString(strings.Join(u.Gruppi, ", "))))
+		template.HTMLEscapeString(cmp.Or(u.Nome, "un utente senza nome")), template.HTMLEscapeString(strings.Join(u.Gruppi, ", "))))
 }
 
 // cookieModeratore segnala alla Gallery pubblica che chi guarda è un Moderatore, per mostrare
@@ -213,7 +214,8 @@ func (l *linkAnteprima) Utente(r *http.Request) *utente {
 }
 
 func (l *linkAnteprima) invito(r *http.Request) (paginaAccesso, bool) {
-	return paginaAccesso{Telegram: true}, !l.entrato(r)
+	// Il link di Telegram è solo per lo sviluppatore, che lo riceve a ogni avvio: la pagina non lo cita.
+	return paginaAccesso{}, !l.entrato(r)
 }
 
 // Accedi rimanda al link di Telegram, poi chiede con chi entrare. La scelta torna alla stessa pagina.

@@ -28,6 +28,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -192,17 +193,46 @@ func (m *accessoMail) consuma(t string) (string, bool) {
 }
 
 // valido dice se il token si può ancora usare, senza consumarlo: per la pagina della GET.
-func (m *accessoMail) valido(t string) bool {
+// statoLink dice se il token si può ancora usare, senza consumarlo: per la pagina della GET.
+// Gli stati sono linkValido, linkUsato, linkScaduto e "" per un token che non c'è (incompleto, o
+// perso con un riavvio del Backend). Distinguerli non rivela nulla: serve già il token.
+func (m *accessoMail) statoLink(t string) string {
 	ora := m.ora()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	ok := false
+	stato := ""
 	for _, x := range m.richieste {
-		if subtle.ConstantTimeCompare([]byte(t), []byte(x.token)) == 1 && !x.usato && !ora.After(x.scade) {
-			ok = true
+		if t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(x.token)) == 1 {
+			switch {
+			case x.usato:
+				stato = linkUsato
+			case ora.After(x.scade):
+				stato = linkScaduto
+			default:
+				stato = linkValido
+			}
 		}
 	}
-	return t != "" && ok
+	return stato
+}
+
+const (
+	linkValido  = "valido"
+	linkUsato   = "usato"
+	linkScaduto = "scaduto"
+)
+
+// linkNonValido spiega perché il link non apre la sessione, e offre di chiederne un altro.
+func linkNonValido(w http.ResponseWriter, r *http.Request, stato string) {
+	motivo := "Questo link non vale: può essere incompleto, o il server è ripartito dopo l'invio."
+	switch stato {
+	case linkUsato:
+		motivo = "Questo link è già stato usato: ogni link vale una volta sola."
+	case linkScaduto:
+		motivo = "Questo link è scaduto: vale 15 minuti dall'invio."
+	}
+	// href relativo alla <base>, che è /admin/: «../entra» uscirebbe dal Backend.
+	pagina(w, r, http.StatusOK, "Link non valido", `<p>`+motivo+`</p><p><a class="pulsante" href="entra">Chiedi un nuovo link</a></p>`)
 }
 
 func (m *accessoMail) leggiEsterni() ([]esterno, error) {
@@ -324,7 +354,6 @@ func (m *accessoMail) esci(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookieSessione, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
-
 // entra risponde a /admin/entra: il modulo con la mail in GET, la richiesta del link in POST.
 func (m *accessoMail) entra(w http.ResponseWriter, r *http.Request) {
 	c := paginaAccesso{Mail: true}
@@ -340,17 +369,23 @@ func (m *accessoMail) entra(w http.ResponseWriter, r *http.Request) {
 func (m *accessoMail) link(w http.ResponseWriter, r *http.Request) {
 	t := r.FormValue("t")
 	if r.Method != http.MethodPost {
-		if !m.valido(t) {
-			pagina(w, r, http.StatusOK, "Link scaduto", `<p>Il link non vale più. <a href="../entra">Chiedine un altro</a>.</p>`)
+		if s := m.statoLink(t); s != linkValido {
+			linkNonValido(w, r, s)
 			return
 		}
 		pagina(w, r, http.StatusOK, "Entra", `<form method="post"><input type="hidden" name="t" value="`+template.HTMLEscapeString(t)+
 			`"><button>Entra</button></form>`)
 		return
 	}
+	stato := m.statoLink(r.PostFormValue("t"))
 	email, ok := m.consuma(r.PostFormValue("t"))
 	if !ok {
-		pagina(w, r, http.StatusOK, "Link scaduto", `<p>Il link non vale più. <a href="../entra">Chiedine un altro</a>.</p>`)
+		// Doppio clic su «Entra»: il primo POST ha già aperto la sessione, si va avanti.
+		if _, entrato := m.esterno(r); entrato && stato == linkUsato {
+			rimanda(w, "../profilo")
+			return
+		}
+		linkNonValido(w, r, stato)
 		return
 	}
 	e, err := m.esternoDi(email)
@@ -375,7 +410,7 @@ func (m *accessoMail) profilo(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		nome := strings.TrimSpace(r.PostFormValue("nome"))
 		switch {
-		case nome == "" || len(nome) > 60 || strings.ContainsAny(nome, "<>\r\n"):
+		case nome == "" || utf8.RuneCountInString(nome) > 60 || strings.ContainsAny(nome, "<>\r\n"):
 			esito = `<p role="alert">Il nome deve avere da 1 a 60 caratteri, senza &lt; e &gt;.</p>`
 		default:
 			if err := m.rinomina(e.ID, nome); err != nil {
@@ -416,11 +451,10 @@ func (c conMail) Utente(r *http.Request) *utente {
 
 // paginaAccesso è la pagina per chi non è entrato: i modi d'ingresso disponibili.
 type paginaAccesso struct {
-	Telegram bool   // anteprima: il link «Entra nel Backend» su Telegram
-	Forum    string // la pagina di accesso del forum
-	Mail     bool   // il link via mail (#142)
-	Esito    string // dopo la richiesta del link via mail
-	Privacy  string
+	Forum   string // la pagina di accesso del forum
+	Mail    bool   // il link via mail (#142)
+	Esito   string // dopo la richiesta del link via mail
+	Privacy string
 }
 
 // invitante è un fornitore che sa dire a un ospite come entrare; ospite è falso quando la

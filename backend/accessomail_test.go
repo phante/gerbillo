@@ -199,7 +199,7 @@ func TestAccediConMail(t *testing.T) {
 	c := conMail{m, l}
 	w := httptest.NewRecorder()
 	c.Accedi(w, httptest.NewRequest("GET", "/admin/foto/", nil))
-	if b := w.Body.String(); w.Code != http.StatusUnauthorized || !strings.Contains(b, "Telegram") || !strings.Contains(b, `action="entra"`) {
+	if b := w.Body.String(); w.Code != http.StatusUnauthorized || !strings.Contains(b, "Entra in Gerbillo") || !strings.Contains(b, `action="entra"`) {
 		t.Errorf("ospite: HTTP %d: %s", w.Code, b)
 	}
 	r := httptest.NewRequest("GET", "/admin/", nil)
@@ -208,5 +208,36 @@ func TestAccediConMail(t *testing.T) {
 	c.Accedi(w, r)
 	if !strings.Contains(w.Body.String(), "Con chi entri?") {
 		t.Errorf("dopo il link: %s", w.Body)
+	}
+}
+
+// Il link scaduto, quello già usato e quello che non esiste si spiegano in modo diverso, e
+// portano a «Chiedi un nuovo link» dentro il Backend; il doppio clic su «Entra» va avanti.
+func TestLinkNonValido(t *testing.T) {
+	m, p, ora := accessoProva(t)
+	chiedi(m, "anna@example.org", "1.1.1.1")
+	tok := p.token(t)
+	primo := entraCol(m, "POST", tok)
+	sessione := primo.Result().Cookies()[0]
+	// Il secondo clic arriva con la sessione appena aperta.
+	req := httptest.NewRequest("POST", "/admin/entra/link", strings.NewReader(url.Values{"t": {tok}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(sessione)
+	w := httptest.NewRecorder()
+	m.link(w, req)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "../profilo" {
+		t.Errorf("doppio clic: HTTP %d, Location %q", w.Code, w.Header().Get("Location"))
+	}
+	if b := entraCol(m, "GET", tok).Body.String(); !strings.Contains(b, "già stato usato") || !strings.Contains(b, `href="entra"`) {
+		t.Errorf("link usato:\n%s", b)
+	}
+	chiedi(m, "anna@example.org", "1.1.1.1")
+	vecchio := p.token(t)
+	*ora = ora.Add(16 * time.Minute)
+	if b := entraCol(m, "GET", vecchio).Body.String(); !strings.Contains(b, "è scaduto") {
+		t.Errorf("link scaduto:\n%s", b)
+	}
+	if b := entraCol(m, "POST", "inventato").Body.String(); !strings.Contains(b, "può essere incompleto") || strings.Contains(b, `href="../entra"`) {
+		t.Errorf("link che non c'è:\n%s", b)
 	}
 }
