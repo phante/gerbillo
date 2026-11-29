@@ -258,6 +258,20 @@ type corpoFoto struct {
 	Categorie                                     []voce // le pagine della Vista per Categoria (#73)
 }
 
+// vociMenu è il menù del Sito principale, uguale nella Gallery e nel Backend (#178): sito è
+// l'URL del Sito, gallery l'indirizzo della Gallery, che è la voce in evidenza.
+func vociMenu(sito, gallery string) []voce {
+	var vv []voce
+	for _, m := range menu {
+		v := voce{URL: sito + m.percorso, Testo: m.testo}
+		if m.percorso == "" {
+			v.URL, v.N = gallery, 1
+		}
+		vv = append(vv, v)
+	}
+	return vv
+}
+
 func (b *builder) url(parti ...string) string {
 	if len(parti) == 0 {
 		return b.base
@@ -267,13 +281,7 @@ func (b *builder) url(parti ...string) string {
 
 func (b *builder) scrivi(modello string, p paginaSito, parti ...string) error {
 	p.Base, p.Striscia, p.Sito = b.base, b.striscia, b.sito
-	for _, m := range menu {
-		v := voce{URL: b.sito + m.percorso, Testo: m.testo}
-		if m.percorso == "" {
-			v.URL, v.N = b.base, 1 // la voce della Gallery, in evidenza
-		}
-		p.Menu = append(p.Menu, v)
-	}
+	p.Menu = vociMenu(b.sito, b.base)
 	var out bytes.Buffer
 	if err := pagine.ExecuteTemplate(&out, modello, p); err != nil {
 		return err

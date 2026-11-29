@@ -39,6 +39,8 @@ type paginaBackend struct {
 	Striscia string // branch e commit dell'anteprima
 	Utente   *utente
 	Corpo    any
+	Sito     string // l'URL del Sito principale (GERBILLO_SITE_URL)
+	Menu     []voce // il menù del Sito, come nella Gallery pubblica (#178)
 }
 
 // radice è il percorso relativo che dalla pagina richiesta porta a /admin/. I link sono
@@ -66,7 +68,10 @@ func mostraPagina(w http.ResponseWriter, r *http.Request, nome, titolo string, c
 
 // mostraPaginaCon è mostraPagina con un codice HTTP, per esempio 401 per chi deve entrare.
 func mostraPaginaCon(w http.ResponseWriter, r *http.Request, codice int, nome, titolo string, corpo any) {
-	eseguiCon(w, codice, nome, paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo})
+	sito := envOr("GERBILLO_SITE_URL", "https://progettodighe.it/")
+	// «../» dalla <base> /admin/ è la Gallery, anche dietro nginx con il prefisso.
+	eseguiCon(w, codice, nome, paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo,
+		Sito: sito, Menu: vociMenu(sito, "../")})
 }
 
 // pagina è una pagina breve nel layout del Backend: corpo è HTML già sicuro.
