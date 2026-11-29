@@ -13,7 +13,7 @@ test.describe('Link di accesso', () => {
   test('senza link non si entra', async ({ page }) => {
     const r = await page.goto('admin/');
     expect(r!.status()).toBe(401);
-    await expect(page.getByText('Telegram')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Entra in Gerbillo' })).toBeVisible();
   });
 
   test('il link apre la scelta e l\'URL non contiene il token', async ({ page }) => {

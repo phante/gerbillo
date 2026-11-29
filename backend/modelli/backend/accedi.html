@@ -2,12 +2,9 @@
 {{define "accedi"}}{{template "testa" .}}
 {{with .Corpo}}
 <p class="nota mt0">Gerbillo è il Backend della Gallery di ProgettoDighe: qui si sistemano le Foto e si propongono le correzioni.</p>
-{{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>{{end}}
+{{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>
+<p class="nota">Non arriva? Controlla la posta indesiderata. Se non c'è, chiedine un altro fra qualche minuto.</p>{{end}}
 <div class="accessi">
-{{if .Telegram}}<section class="riquadro">
-  <h2 class="f5 mt0">Anteprima di sviluppo</h2>
-  <p>Qui ci sono solo dati di test. A ogni avvio arriva su Telegram il messaggio «Entra nel Backend»: aprilo su questo dispositivo, poi scegli un utente di prova.</p>
-</section>{{end}}
 {{if .Forum}}<section class="riquadro">
   <h2 class="f5 mt0">Con l'account del forum</h2>
   <p>Entri con lo stesso utente del forum di ProgettoDighe.</p>
