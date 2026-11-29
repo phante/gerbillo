@@ -42,7 +42,7 @@ Importare da una fonte nuova, per esempio le immagini del forum, vuol dire scriv
 3. La pagina admin degli Originali elenca le Foto con la copia locale, filtrabili per numero di copie remote (0, 1, 2, …). Il sistema non decide quando una copia locale è sicura da togliere: lo decide l'admin, che vede quante copie remote ci sono.
 4. L'admin sceglie «Cancella copia locale», a blocchi dalla pagina o per la singola Foto dalla sua scheda. Il file si cancella e la voce `gerbillo` esce, con un commit. Con 0 copie remote l'operazione si rifiuta: è l'unico Originale, e per toglierlo si elimina la Foto (#183). (Rivisto il 29/11/2026: prima la Foto entrava in «Copie locali da liberare» quando tutti gli store configurati avevano la copia.)
 
-**Store remoti in soft fail** (29/11/2026, #186). `gerbillo` è obbligatorio per il servizio Backend; uno store remoto non configurato, configurato a metà o che non risponde non lo ferma. Le copie restano in coda, con tentativi a 1 min, 5 min, 30 min e poi ogni ora. L'admin vede una fascia in cima alle pagine del Backend e riceve un Telegram all'avvio se uno store non è configurato, al primo fallimento e quando torna a funzionare; ogni giorno, un riepilogo delle Foto senza tutte le copie remote dopo 24 ore. Resta coperto il caso peggiore: la copia locale e lo snapshot della VM.
+**Store remoti in soft fail** (29/11/2026, #186). `gerbillo` è obbligatorio per il servizio Backend; uno store remoto non configurato, configurato a metà o che non risponde non lo ferma. Le copie restano in coda, con tentativi a 1 min, 5 min, 30 min e poi ogni ora. L'admin vede una fascia in cima alle pagine del Backend. Su Telegram lo stato degli store è una riga del messaggio di avvio, poi arriva un messaggio al primo fallimento e uno quando lo store torna a funzionare. Il riepilogo giornaliero delle Foto senza tutte le copie remote dopo 24 ore va per mail agli admin, perché può aspettare (ADR 0023). Resta coperto il caso peggiore: la copia locale e lo snapshot della VM.
 
 ## Foto di Coppermine
 
@@ -55,7 +55,7 @@ Importare da una fonte nuova, per esempio le immagini del forum, vuol dire scriv
 
 L'impronta di una voce si confronta con il file che indica, non con le altre voci.
 
-- **A ogni lettura** (Varianti, rigenerazione di #138) Gerbillo ricalcola l'hash dei byte che ha già in mano. Se non coincide scarta la voce, passa alla successiva e avvisa su Telegram.
+- **A ogni lettura** (Varianti, rigenerazione di #138) Gerbillo ricalcola l'hash dei byte che ha già in mano. Se non coincide scarta la voce, passa alla successiva e lo segnala: la Foto va in «Da sistemare», e su Telegram arriva un messaggio solo per tutta l'operazione, con il numero di Foto, mai uno per Foto (ADR 0023).
 - **Una verifica periodica** nel Backend, con intervallo nell'ambiente, passa tutte le voci: per S3 e B2 legge il checksum salvato (HeadObject, senza scaricare), per `gerbillo` e `coppermine` ricalcola l'hash dal disco.
 - **La Sincronizzazione** segnala in «Da sistemare» una Foto di Coppermine il cui file è cambiato.
 - **Due copie gestite con impronte diverse** sono un errore, visibile dal YAML stesso.
