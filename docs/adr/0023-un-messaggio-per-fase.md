@@ -1,11 +1,16 @@
-# Avvisi Telegram: un messaggio per fase
+# Avvisi: Telegram solo per l'attenzione immediata, un messaggio per fase
 
-Deciso il 29/11/2026, durante #186. Vale per tutti i messaggi Telegram: quelli del Backend, gli allarmi del server (`server/gerbillo-dev-aggiorna.sh`) e quelli della pipeline.
+Deciso il 29/11/2026, durante #186. Vale per tutti gli avvisi all'admin: quelli del Backend, gli allarmi del server (`server/gerbillo-dev-aggiorna.sh`) e quelli della pipeline.
 
-Su dev il Backend riparte a ogni deploy. All'avvio mandava tre messaggi: il link di accesso e un avviso per ogni store remoto non configurato. Con più messaggi per ogni riavvio, quello che conta si perde.
+Un messaggio del bot Telegram arriva subito come notifica, e l'admin sa che chiede la sua attenzione immediata. Per questo i messaggi devono essere pochi: se arrivano troppi messaggi, o messaggi che possono aspettare, la notifica non vuol più dire niente. Su dev il Backend riparte a ogni deploy, e all'avvio mandava tre messaggi: il link di accesso e un avviso per ogni store remoto non configurato.
 
 ## Decisione
 
+- **Ogni avviso ha un canale, scelto per l'urgenza:**
+  - **Telegram**, solo per quello che chiede l'attenzione immediata: un processo che si avvia, un errore che crea problemi, una richiesta di moderazione da smaltire;
+  - **la fascia del Backend**, per quello che non è urgente: l'admin la legge quando entra, anche giorni dopo (per esempio gli store degli Originali in `base.html`);
+  - **la mail**, per un riepilogo che si legge quando c'è tempo, di solito una o due volte al giorno.
+- **Un messaggio Telegram ha tutto in un colpo solo, ed è conciso.** Contiene le informazioni importanti, messe in evidenza, senza testo di contorno. Non deve servire un secondo messaggio per capire il primo.
 - **Una procedura o una fase logicamente unica manda un messaggio solo.** Esempi:
   - i controlli all'avvio: il link di accesso, lo stato degli store e quello che si aggiungerà in futuro;
   - una richiesta di moderazione;
@@ -19,4 +24,5 @@ Su dev il Backend riparte a ogni deploy. All'avvio mandava tre messaggi: il link
 ## Opzioni considerate
 
 - **Un messaggio per evento**: è semplice da scrivere, ma su dev ogni riavvio diventa una raffica di messaggi.
+- **Tutto su Telegram**: è un solo canale da guardare, ma la notifica non distingue più l'urgente da quello che può aspettare.
 - **Raggruppare tutto in un riepilogo periodico**: un guasto arriverebbe con ore di ritardo.
