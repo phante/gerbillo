@@ -10,6 +10,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -131,6 +132,33 @@ func (r *redazione) usaVocabolario(voc vocabolario) {
 
 // richiediBuild lancia un build in background. Se ne gira già uno, ne segna un altro da
 // fare alla fine: più richieste durante un build producono un solo build in più.
+// ferma aspetta il salvataggio e il build in corso, entro ctx, e poi tiene r.salvataggio: dopo,
+// non parte più nessun salvataggio (#152).
+func (r *redazione) ferma(ctx context.Context) {
+	preso := make(chan struct{})
+	go func() { r.salvataggio.Lock(); close(preso) }()
+	select {
+	case <-preso:
+	case <-ctx.Done():
+		log.Print("arresto: salvataggio ancora in corso")
+		return
+	}
+	for {
+		r.mu.Lock()
+		inCorso := r.inCorso
+		r.mu.Unlock()
+		if !inCorso {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			log.Print("arresto: build ancora in corso")
+			return
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
 func (r *redazione) richiediBuild() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -762,6 +790,11 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 		if err := registra(contenuti, "arricchimento", "anteprima: Livello di arricchimento da testdata/arricchimento", ""); err != nil {
 			return nil, err
 		}
+	}
+	// Un commit interrotto da un arresto brusco lascia il lock, e ogni salvataggio dopo fallirebbe:
+	// all'avvio nessun git è in corso, quindi si toglie (#152).
+	if err := os.Remove(filepath.Join(contenuti, ".git", "index.lock")); err == nil {
+		log.Print("Repository dei contenuti: tolto .git/index.lock lasciato da un arresto brusco")
 	}
 	opz := opzioniDaAmbiente()
 	// Il build del Backend eredita l'ambiente, con i percorsi del Repository dei contenuti di
