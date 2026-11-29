@@ -133,7 +133,7 @@ func (c *copiatore) controlla() []rigaAvvio {
 	return righe
 }
 
-// postaNelLog è la mail all'admin senza SMTP o senza GERBILLO_ADMIN_EMAIL.
+// postaNelLog è la mail all'admin senza SMTP o senza admin da avvisare.
 func postaNelLog(oggetto, testo string) {
 	log.Printf("mail all'admin non mandata, %s: %s", oggetto, testo)
 }
