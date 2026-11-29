@@ -123,7 +123,7 @@ func TestCopieStoreGiu(t *testing.T) {
 }
 
 // Senza b2 configurato non si blocca niente: s3 riceve la copia, la fascia e il messaggio di avvio
-// lo dicono, e dopo 24 ore il riepilogo del giorno conta la Foto senza tutte le copie.
+// lo dicono, e dopo 24 ore il riepilogo del giorno, per mail, conta la Foto senza tutte le copie.
 func TestCopieStoreNonConfigurato(t *testing.T) {
 	r, _, _, avvisi, ora := copieDiProva(t)
 	delete(r.copie.store.remoti, storeB2)
@@ -148,9 +148,12 @@ func TestCopieStoreNonConfigurato(t *testing.T) {
 		t.Fatal("riepilogo prima di 24 ore dal precedente")
 	}
 	*ora = ora.Add(time.Hour)
+	var posta []string
+	r.copie.posta = func(oggetto, testo string) { posta = append(posta, oggetto+"\n"+testo) }
 	r.copie.giro()
-	if len(*avvisi) != 1 || (*avvisi)[0] != "Originali: 1 Foto senza tutte le copie remote da più di 24 ore.\nb2: 1 mancanti (non configurato)" {
-		t.Errorf("riepilogo %q", *avvisi)
+	// Il riepilogo va per mail, non su Telegram (ADR 0023).
+	if len(*avvisi) != 0 || len(posta) != 1 || posta[0] != "Originali senza tutte le copie remote\n1 Foto senza tutte le copie remote da più di 24 ore.\nb2: 1 mancanti (non configurato)" {
+		t.Errorf("avvisi %q, posta %q", *avvisi, posta)
 	}
 }
 

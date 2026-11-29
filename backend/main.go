@@ -157,6 +157,13 @@ func serve() error {
 	}
 	mandaAvvio(link, righe)
 	if red != nil && red.copie != nil {
+		if p, a := postinoDaAmbiente(&ambiente{}), os.Getenv("GERBILLO_ADMIN_EMAIL"); p != nil && a != "" {
+			red.copie.posta = func(oggetto, testo string) {
+				if err := p.manda(a, "Gerbillo: "+oggetto, testo); err != nil {
+					log.Printf("mail all'admin: %v", err)
+				}
+			}
+		}
 		avvisiAdmin = red.copie.avvisi
 		go red.copie.gira()
 	}

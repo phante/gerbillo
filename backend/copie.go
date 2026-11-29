@@ -68,7 +68,8 @@ type copiatore struct {
 	store  storeOriginali
 	file   string // nella cache; "" senza GERBILLO_CACHE: lo stato vive solo in memoria
 	ora    func() time.Time
-	avvisa func(testo string)
+	avvisa func(testo string)          // Telegram: guasti che cominciano e finiscono
+	posta  func(oggetto, testo string) // mail all'admin: il riepilogo, che può aspettare (ADR 0023)
 
 	mu     sync.Mutex
 	stato  statoCopie
@@ -77,7 +78,7 @@ type copiatore struct {
 }
 
 func nuovoCopiatore(red *redazione, store storeOriginali, cache string) *copiatore {
-	c := &copiatore{red: red, store: store, ora: time.Now, avvisa: avvisoTelegram,
+	c := &copiatore{red: red, store: store, ora: time.Now, avvisa: avvisoTelegram, posta: postaNelLog,
 		stato: statoCopie{Tentativi: map[string]tentativo{}}, remoti: map[string]*statoRemoto{}, attesa: map[string]int{}}
 	if cache != "" {
 		c.file = filepath.Join(cache, "copie.json")
@@ -130,6 +131,11 @@ func (c *copiatore) controlla() []rigaAvvio {
 		righe = append(righe, rigaAvvio{true, "Store " + nome})
 	}
 	return righe
+}
+
+// postaNelLog è la mail all'admin senza SMTP o senza GERBILLO_ADMIN_EMAIL.
+func postaNelLog(oggetto, testo string) {
+	log.Printf("mail all'admin non mandata, %s: %s", oggetto, testo)
 }
 
 // gira fa un giro subito, poi uno al minuto.
@@ -217,7 +223,8 @@ func (c *copiatore) esito(pid, store string, err error) {
 	s.Errore = err.Error()
 }
 
-// riepilogo manda, al più una volta al giorno, le Foto che aspettano le copie da più di 24 ore.
+// riepilogo manda per mail, al più una volta al giorno, le Foto che aspettano le copie da più di
+// 24 ore: chiede attenzione, non subito (ADR 0023).
 func (c *copiatore) riepilogo(foto []fotoLocale) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -240,13 +247,13 @@ func (c *copiatore) riepilogo(foto []fotoLocale) {
 	if vecchie == 0 {
 		return
 	}
-	righe := []string{fmt.Sprintf("Originali: %d Foto senza tutte le copie remote da più di 24 ore.", vecchie)}
+	righe := []string{fmt.Sprintf("%d Foto senza tutte le copie remote da più di 24 ore.", vecchie)}
 	for _, nome := range storiRemoti {
 		if mancanti[nome] > 0 {
-			righe = append(righe, fmt.Sprintf("%s: %d mancanti (%s)", nome, mancanti[nome], html.EscapeString(c.perche(nome))))
+			righe = append(righe, fmt.Sprintf("%s: %d mancanti (%s)", nome, mancanti[nome], c.perche(nome)))
 		}
 	}
-	c.avvisa(strings.Join(righe, "\n"))
+	c.posta("Originali senza tutte le copie remote", strings.Join(righe, "\n"))
 }
 
 // perche dice perché uno store non ha le copie. Va chiamata con c.mu.
