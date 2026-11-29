@@ -1,7 +1,16 @@
 [tools]
 go = "1.27.3"
 "go:honnef.co/go/tools/cmd/staticcheck" = "0.8.2"
+"go:github.com/air-verse/air" = "1.67.4"
 
 [env]
 # Configurazione locale (ADR 0020, #131): copia .env.esempio in .env, fuori da git.
 _.file = ".env"
+
+# Gerbillo in locale con i dati di test (scripts/locale.sh, docs/anteprima.md).
+[tasks.data]
+run = "scripts/locale.sh data"
+[tasks.start]
+run = "scripts/locale.sh start"
+[tasks.verify]
+run = "scripts/locale.sh verify"

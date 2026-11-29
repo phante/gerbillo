@@ -1,27 +1,32 @@
 {{/* Pagina per chi non è entrato (#141, #142): i modi d'ingresso di questa istanza. */}}
 {{define "accedi"}}{{template "testa" .}}
 {{with .Corpo}}
-<p class="nota mt0">Gerbillo è il Backend della Gallery di ProgettoDighe: qui si sistemano le Foto e si propongono le correzioni.</p>
-{{if .Esito}}<p class="esito ok" role="status">{{.Esito}}</p>
-<p class="nota">Non arriva? Controlla la posta indesiderata. Se non c'è, chiedine un altro fra qualche minuto.</p>{{end}}
+{{if .Esito}}<section class="riquadro">
+  <p class="esito ok" role="status">Se <b>{{.Esito}}</b> è giusta, ti arriva una mail con il link per entrare. Aprilo entro {{.Minuti}} minuti, su questo dispositivo.</p>
+  <p class="nota">Non arriva? Controlla la posta indesiderata. Se non c'è, chiedine un altro: puoi chiederne al massimo {{.Limite}} in un'ora.</p>
+  <p class="mb0"><a class="link underline black-80" href="entra{{with .Ritorno}}?ritorno={{.}}{{end}}">Hai sbagliato indirizzo? Usa un'altra mail</a></p>
+</section>
+{{else}}<p class="mt0">{{if .Motivo}}Per {{.Motivo}} devi entrare in Gerbillo.{{end}} Entrando puoi caricare le tue Foto nella Gallery di ProgettoDighe, gestirle e proporre correzioni a quelle degli altri.</p>
 <div class="accessi">
 {{if .Forum}}<section class="riquadro">
-  <h2 class="f5 mt0">Con l'account del forum</h2>
-  <p>Entri con lo stesso utente del forum di ProgettoDighe.</p>
+  <h2 class="f5 mt0">Hai un account del forum</h2>
+  <p>Entri con lo stesso utente e la stessa password del forum di ProgettoDighe.</p>
   <a class="pulsante" href="{{.Forum}}">Entra con il forum</a>
 </section>{{end}}
 {{if .Mail}}<section class="riquadro">
-  <h2 class="f5 mt0">Con la mail</h2>
-  <p>Senza account del forum: ti mandiamo un link per entrare, che vale 15 minuti.</p>
+  <h2 class="f5 mt0">{{if .Forum}}Non hai un account del forum{{else}}Entra con la mail{{end}}</h2>
+  <p>Ti mandiamo un link per entrare, valido {{.Minuti}} minuti.{{if .Ritorno}} Dopo l'ingresso torni a questa pagina.{{end}}</p>
   <form class="modulo" method="post" action="entra">
+    {{with .Ritorno}}<input type="hidden" name="ritorno" value="{{.}}">{{end}}
     <div class="campo"><label for="email">La tua mail</label>
-      <input type="email" id="email" name="email" required autocomplete="email" inputmode="email"></div>
-    <button class="pulsante">Mandami il link</button>
+      <input type="email" id="email" name="email" required autocomplete="email" inputmode="email" enterkeyhint="send"></div>
+    <div class="campo"><button class="pulsante">Mandami il link</button></div>
   </form>
-  <p class="nota">{{.Privacy}}</p>
+  <p class="nota mt3">{{.Privacy}}</p>
 </section>{{end}}
 </div>
-<p class="mt3"><a class="link blue" href="../">← Torna alla Gallery</a></p>
+{{end}}
+<p class="mt3"><a class="link underline black-80" href="../">← Torna alla Gallery</a></p>
 {{end}}
 {{template "piede" .}}{{end}}
 

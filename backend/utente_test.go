@@ -226,8 +226,8 @@ func TestCookieModeratore(t *testing.T) {
 	w := httptest.NewRecorder()
 	f := &utenteFinto{u: &utente{ID: "forum:8"}}
 	esci(f)(w, httptest.NewRequest("GET", "/admin/esci", nil))
-	if !strings.Contains(w.Header().Get("Set-Cookie"), "Max-Age=0") || f.u != nil {
-		t.Errorf("esci: %q, utente %+v", w.Header().Get("Set-Cookie"), f.u)
+	if !strings.Contains(w.Header().Get("Set-Cookie"), "Max-Age=0") || f.u != nil || w.Code != http.StatusSeeOther || w.Header().Get("Location") != "../" {
+		t.Errorf("esci: HTTP %d verso %q, %q, utente %+v", w.Code, w.Header().Get("Location"), w.Header().Get("Set-Cookie"), f.u)
 	}
 }
 

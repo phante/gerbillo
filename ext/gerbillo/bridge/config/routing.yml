@@ -1,3 +1,7 @@
 gerbillo_bridge_utente:
     path: /gerbillo/utente
     defaults: { _controller: gerbillo.bridge.controller.utente:handle }
+gerbillo_bridge_esci:
+    path: /gerbillo/esci
+    defaults: { _controller: gerbillo.bridge.controller.utente:esci }
+    methods: [POST]

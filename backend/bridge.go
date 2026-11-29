@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -143,10 +144,28 @@ func (b *bridgeForum) Accedi(w http.ResponseWriter, r *http.Request) {
 	mostraAccesso(w, r, p)
 }
 
-// Esci dimentica la sessione del Backend, non quella del forum: alla prossima pagina del
-// Backend il bridge riconosce di nuovo l'utente.
+// Esci dimentica la sessione del Backend e chiude anche quella del forum, con l'azione esci
+// del controller: altrimenti alla prossima pagina il bridge riconoscerebbe di nuovo l'utente.
+// Il controller sta accanto a utente (ext/gerbillo/bridge/config/routing.yml).
 func (b *bridgeForum) Esci(_ http.ResponseWriter, r *http.Request) {
+	sid := b.sidForum(r)
 	b.mu.Lock()
-	delete(b.sessioni, b.sidForum(r))
+	delete(b.sessioni, sid)
 	b.mu.Unlock()
+	if sid == "" {
+		return
+	}
+	v := url.Values{"sid": {sid}}
+	if c, err := r.Cookie(b.cookie + "_k"); err == nil {
+		v.Set("k", c.Value)
+	}
+	res, err := b.client.PostForm(strings.TrimSuffix(b.url, "utente")+"esci", v)
+	if err != nil {
+		log.Printf("bridge, esci: %v", err)
+		return
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		log.Printf("bridge, esci: HTTP %d", res.StatusCode)
+	}
 }

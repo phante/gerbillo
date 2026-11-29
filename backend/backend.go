@@ -171,7 +171,7 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	if cm, ok := uc.(conMail); ok {
 		// Le pagine dell'accesso via mail sono per chi non è ancora entrato, o per un esterno (#142).
 		protetto := func(h http.HandlerFunc) http.Handler { return http.NewCrossOriginProtection().Handler(h) }
-		mux.Handle("/admin/entra", protetto(cm.m.entra))
+		mux.Handle("/admin/entra", protetto(cm.entra))
 		mux.Handle("/admin/entra/link", protetto(cm.m.link))
 		mux.Handle("/admin/profilo", protetto(cm.m.profilo))
 		fornitore = cm.altro
@@ -199,6 +199,9 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.HandleFunc("/admin/entita", conBarra)
 	mux.Handle("/admin/entita/", mod(red.paginaEntita))
 	if red.correzioni != nil {
+		if cm, ok := uc.(conMail); ok {
+			cm.m.correzioni = true
+		}
 		mux.HandleFunc("/admin/correzioni", conBarra)
 		mux.Handle("/admin/correzioni/", conUpload(red.paginaCorrezioni))
 	}

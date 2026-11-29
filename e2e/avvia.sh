@@ -2,15 +2,17 @@
 # Avvia il Backend per i test end-to-end: gli stessi dati dell'anteprima, generati da
 # scripts/anteprima-gallery.sh in dist/ e seme/ (per build identici: con GERBILLO_ALBUMS_URL
 # del server finto, http://127.0.0.1:8092/albums/), sotto /gerbillo/ come dietro nginx, con
-# un Repository dei contenuti nuovo a ogni avvio.
+# un Repository dei contenuti nuovo a ogni avvio. Con GERBILLO_BIN usa quel binario invece di
+# compilarlo (lo compila Air, in scripts/locale.sh start). Il log va in e2e/.avvio-<porta>.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [ ! -f seme/indice.json ] || [ ! -f dist/index.html ]; then
-  echo "mancano dist/ e seme/: lancia prima scripts/anteprima-gallery.sh" >&2
+if [ ! -f seme/indice.json ] || [ ! -f seme/users/groups.yaml ] || [ ! -f dist/index.html ]; then
+  echo "mancano dist/ e seme/: lancia prima mise run data (scripts/locale.sh data)" >&2
   exit 1
 fi
 lavoro=$(mktemp -d)
-(cd backend && go build -o "$lavoro/gerbillo" .)
+bin=${GERBILLO_BIN:-$lavoro/gerbillo}
+[ -n "${GERBILLO_BIN:-}" ] || (cd backend && go build -o "$bin" .)
 export GERBILLO_SEME=$PWD/seme GERBILLO_DIST=$PWD/dist \
   GERBILLO_CONTENUTI=$lavoro/contenuti GERBILLO_DIST_MODIFICHE=$lavoro/dist \
   GERBILLO_ADDR=127.0.0.1:${PORTA:-8091} GERBILLO_PREFISSO=/gerbillo/ \
@@ -22,4 +24,4 @@ export GERBILLO_SEME=$PWD/seme GERBILLO_DIST=$PWD/dist \
   GERBILLO_NOMINATIM=http://127.0.0.1:${PORTA_MEDIA:-8092}/nominatim \
   GERBILLO_VOCABOLARIO=$PWD/seme/vocabolario.yaml GERBILLO_STATE=$lavoro/state
 # Il link di accesso va nel log (senza Telegram): lo legge e2e/accesso.ts.
-exec "$lavoro/gerbillo" serve 2> >(tee e2e/.avvio.log >&2)
+exec "$bin" serve 2> >(tee "e2e/.avvio-${PORTA:-8091}.log" >&2)

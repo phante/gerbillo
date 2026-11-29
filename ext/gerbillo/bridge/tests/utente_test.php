@@ -18,22 +18,26 @@ namespace Symfony\Component\HttpFoundation {
 namespace phpbb\request {
 	interface request_interface
 	{
-		const COOKIE = 3;
+		const POST = 0, COOKIE = 3;
 	}
 }
 
 namespace {
 	const ANONYMOUS = 1, USER_NORMAL = 0, USER_INACTIVE = 1, USER_IGNORE = 2, USER_FOUNDER = 3;
-	const SESSIONS_TABLE = 'sessions', USERS_TABLE = 'users', USER_GROUP_TABLE = 'user_group', GROUPS_TABLE = 'groups';
+	const SESSIONS_TABLE = 'sessions', SESSIONS_KEYS_TABLE = 'sessions_keys', USERS_TABLE = 'users', USER_GROUP_TABLE = 'user_group', GROUPS_TABLE = 'groups';
 
 	require __DIR__ . '/../controller/utente.php';
 
 	class richiesta_finta
 	{
-		public function __construct(public $ip, public $sid) {}
+		public function __construct(public $ip, public $sid, public $post = []) {}
 		public function server($nome) { return $nome === 'REMOTE_ADDR' ? $this->ip : ''; }
 		public function variable($nome, $predefinito, $multibyte, $dove)
 		{
+			if ($dove === \phpbb\request\request_interface::POST)
+			{
+				return $this->post[$nome] ?? $predefinito;
+			}
 			return $nome === 'phpbb3_sid' && $dove === \phpbb\request\request_interface::COOKIE ? $this->sid : $predefinito;
 		}
 	}
@@ -113,6 +117,26 @@ namespace {
 
 	[$r] = chiama('127.0.0.1', 'abc', ['session_autologin' => 1, 'session_time' => time() - 86400 * 30] + $valida);
 	verifica('ricordami, vecchia ma senza limite', $r->dati['authenticated'] === true);
+
+	// esci: cancella la sessione e la chiave del «ricordami» di quella sessione, solo da 127.0.0.1.
+	function esci($ip, $post, $sessione)
+	{
+		$db = new db_finto($sessione);
+		$c = new \gerbillo\bridge\controller\utente(['cookie_name' => 'phpbb3'], $db, new richiesta_finta($ip, '', $post), new user_finto());
+		return [$c->esci(), $db];
+	}
+	[$r, $db] = esci('8.8.8.8', ['sid' => 'abc'], ['session_user_id' => 8]);
+	verifica('esci: rifiuta un altro IP', $r->codice === 403 && !$db->query);
+	[$r, $db] = esci('127.0.0.1', ['sid' => "a'b", 'k' => 'chiave'], ['session_user_id' => 8]);
+	verifica('esci: chiude sessione e chiave', $r->dati === ['v' => 2, 'uscito' => true] && count($db->query) === 3
+		&& str_starts_with(trim($db->query[1]), 'DELETE FROM sessions ') && str_contains($db->query[1], "a\\'b")
+		&& str_contains($db->query[2], 'sessions_keys') && str_contains($db->query[2], 'user_id = 8') && str_contains($db->query[2], md5('chiave')));
+	[$r, $db] = esci('127.0.0.1', ['sid' => 'abc'], ['session_user_id' => 8]);
+	verifica('esci: senza chiave solo la sessione', $r->dati['uscito'] === true && count($db->query) === 2);
+	[$r, $db] = esci('127.0.0.1', ['sid' => 'abc', 'k' => 'chiave'], null);
+	verifica('esci: sessione inesistente', $r->dati === ['v' => 2, 'uscito' => false] && count($db->query) === 1);
+	[$r, $db] = esci('127.0.0.1', [], ['session_user_id' => 8]);
+	verifica('esci: senza sid', $r->dati['uscito'] === false && !$db->query);
 
 	echo $falliti ? "$falliti falliti\n" : "ok\n";
 	exit($falliti ? 1 : 0);

@@ -71,9 +71,9 @@ type configServe struct {
 func leggiConfigServe() (configServe, error) {
 	var a ambiente
 	c := configServe{dist: a.serve("GERBILLO_DIST"), addr: envOr("GERBILLO_ADDR", ":8080"), prefisso: os.Getenv("GERBILLO_PREFISSO"),
-		bridge: os.Getenv("GERBILLO_BRIDGE"), seme: os.Getenv("GERBILLO_SEME")}
+		bridge: os.Getenv("GERBILLO_BRIDGE"), seme: os.Getenv("GERBILLO_SEME"), forumLogin: os.Getenv("GERBILLO_FORUM_LOGIN")}
 	if c.bridge != "" {
-		c.forumLogin, c.forumCookie = os.Getenv("GERBILLO_FORUM_LOGIN"), a.serve("GERBILLO_FORUM_COOKIE")
+		c.forumCookie = a.serve("GERBILLO_FORUM_COOKIE")
 	} else {
 		c.url = a.serve("GERBILLO_URL")
 	}
@@ -111,7 +111,10 @@ func serve() error {
 	if c.bridge != "" {
 		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
 	} else {
-		uc = nuovoLinkAnteprima(c.url, c.gruppi)
+		l := nuovoLinkAnteprima(c.url, c.gruppi)
+		// Senza bridge il forum non fa entrare, ma la pagina d'accesso si vede come in produzione.
+		l.forum = c.forumLogin
+		uc = l
 	}
 	if c.mail != nil {
 		uc = conMail{c.mail, uc}

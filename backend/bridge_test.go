@@ -124,3 +124,25 @@ func TestBridgeSidDelForum(t *testing.T) {
 		t.Error("cookie _sid di un'altra applicazione usato come sessione")
 	}
 }
+
+// Esci chiude anche la sessione del forum: manda al controller sid e chiave del «ricordami» nel
+// corpo, non come cookie, all'azione esci accanto a utente.
+func TestBridgeEsci(t *testing.T) {
+	var percorso, corpo, cookie string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		percorso, cookie = r.URL.Path, r.Header.Get("Cookie")
+		r.ParseForm()
+		corpo = r.PostForm.Encode()
+		w.Write([]byte(`{"v":2,"uscito":true}`))
+	}))
+	t.Cleanup(s.Close)
+	b := nuovoBridge(s.URL+"/app.php/gerbillo/utente", "", "phpbb3_x", gruppiProva(t))
+	b.sessioni["abc"] = sessioneBackend{&utente{ID: "forum:8"}, time.Now().Add(time.Hour)}
+	b.Esci(nil, richiestaForum())
+	if percorso != "/app.php/gerbillo/esci" || corpo != "k=segreta&sid=abc" || cookie != "" {
+		t.Errorf("esci: %s %q, cookie %q", percorso, corpo, cookie)
+	}
+	if _, ok := b.sessioni["abc"]; ok {
+		t.Error("la sessione del Backend resta")
+	}
+}

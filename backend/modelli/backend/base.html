@@ -22,7 +22,8 @@
 <body class="sans-serif bg-near-white black-80">
 <header class="barra">
   <a class="marchio link black-80" href="./"><img src="statico/logo.svg" alt="" width="28" height="28"><span>Gerbillo</span></a>
-  <div id="widget-stato" class="widget"></div>
+  {{/* Solo per i Moderatori: per gli altri /admin/widget risponde 401 e il widget direbbe «non disponibile». */}}
+  {{if and .Utente .Utente.Moderatore}}<div id="widget-stato" class="widget"></div>{{end}}
   {{if and .Utente .Utente.Moderatore}}<form class="cerca" action="foto/" method="get" role="search">
     <input type="search" name="cerca" placeholder="pid, testo o link" aria-label="Cerca una Foto" enterkeyhint="go">
   </form>{{end}}

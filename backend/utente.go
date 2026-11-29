@@ -14,6 +14,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 )
@@ -106,14 +107,14 @@ func segnalaModeratore(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: cookieModeratore, Value: "1", Path: "/", MaxAge: 30 * 24 * 3600, SameSite: http.SameSiteLaxMode})
 }
 
-// esci toglie il cookie segnale e l'utente. Il cookie di accesso dell'anteprima resta:
-// rientrando si sceglie di nuovo con chi entrare.
+// esci toglie il cookie segnale e l'utente, e torna alla home della Gallery: una pagina in più
+// non dice niente di utile. Il cookie di accesso dell'anteprima resta: rientrando si sceglie di
+// nuovo con chi entrare.
 func esci(uc utenteCorrente) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		uc.Esci(w, r)
 		http.SetCookie(w, &http.Cookie{Name: cookieModeratore, Value: "", Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode})
-		pagina(w, r, http.StatusOK, "Sei uscito", `<p>La Gallery non mostra più «Modifica».</p>`+
-			`<p><a class="pulsante" href="../">Torna alla Gallery</a> <a class="link blue ml2" href="./">Rientra nel Backend</a></p>`)
+		rimanda(w, "../") // relativo a /admin/esci: dietro nginx resta il prefisso /gerbillo/
 	}
 }
 
@@ -158,6 +159,7 @@ func (l *linkAnteprima) utenteScelto(chiave string) *utente {
 type linkAnteprima struct {
 	token  string
 	gruppi gruppiUtenti
+	forum  string // GERBILLO_FORUM_LOGIN, solo per mostrare il pulsante del forum
 }
 
 // nuovoLinkAnteprima genera il token e manda il link su Telegram. base è l'URL pubblico del
@@ -166,6 +168,11 @@ func nuovoLinkAnteprima(base string, g gruppiUtenti) *linkAnteprima {
 	b := make([]byte, 24)
 	rand.Read(b) // crypto/rand: non restituisce errori (Go 1.24)
 	l := &linkAnteprima{token: base64.RawURLEncoding.EncodeToString(b), gruppi: g}
+	// In locale (scripts/locale.sh start) il token resta lo stesso fra i riavvii di Air, così non
+	// si rientra a ogni modifica. Vale solo qui: con il bridge (produzione) il link non esiste.
+	if t := os.Getenv("GERBILLO_PREVIEW_TOKEN"); len(t) >= 32 {
+		l.token = t
+	}
 	link := base + "admin/accedi?t=" + l.token
 	msg := fmt.Sprintf("Gerbillo dev %s@%s\n<a href=\"%s\">Entra nel Backend</a>\nvale fino al prossimo riavvio",
 		template.HTMLEscapeString(branch), commit, template.HTMLEscapeString(link))
@@ -215,7 +222,7 @@ func (l *linkAnteprima) Utente(r *http.Request) *utente {
 
 func (l *linkAnteprima) invito(r *http.Request) (paginaAccesso, bool) {
 	// Il link di Telegram è solo per lo sviluppatore, che lo riceve a ogni avvio: la pagina non lo cita.
-	return paginaAccesso{}, !l.entrato(r)
+	return paginaAccesso{Forum: l.forum}, !l.entrato(r)
 }
 
 // Accedi rimanda al link di Telegram, poi chiede con chi entrare. La scelta torna alla stessa pagina.
