@@ -25,7 +25,7 @@ Formattazione e segnalazioni di `go vet` e `staticcheck` sono compito degli stru
 - Si costruisce solo quello che la issue chiede. Campi, parametri o funzioni per una issue successiva aspettano quella issue.
 - Una scorciatoia o un rinvio voluti hanno un commento `ponytail:`. Il commento dice il limite e la issue o la condizione che lo toglie, per esempio `// ponytail: due rename, non atomico; uno symlink da scambiare se il 404 di un istante dà fastidio`.
 - Il codice usato solo dai test sta nei file `_test.go`.
-- Gli avvisi Telegram del Backend sono un messaggio per fase: i controlli all'avvio, una richiesta di moderazione o un riepilogo sono un messaggio solo, una riga per voce con ✅ o ❌. Un'elaborazione lunga in blocco avvisa all'inizio e alla fine, mai per ogni Foto (ADR 0023).
+- Gli avvisi Telegram, del Backend, degli script del server e della pipeline, sono un messaggio per fase: i controlli all'avvio, una richiesta di moderazione o un riepilogo sono un messaggio solo, una riga per voce con ✅ o ❌. Un'elaborazione lunga in blocco avvisa all'inizio e alla fine, mai per ogni Foto. Fanno eccezione solo i limiti tecnici, come i passi della pipeline che non si parlano fra loro (ADR 0023).
 
 ## Nomi e tipi
 
