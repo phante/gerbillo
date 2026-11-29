@@ -148,6 +148,13 @@ _Avoid_: modifica, suggerimento, segnalazione
 Un Utente con il Permesso `moderate`, autorizzato ad approvare, rifiutare e organizzare le Foto. Oggi sono gli amministratori e i moderatori globali del forum.
 _Avoid_: admin, revisore
 
+**Account**:
+La persona per Gerbillo, con una o più Identità collegate, i Gruppi locali e un nome pubblico che cambia solo un admin. I suoi Permessi sono la somma di quelli dei Gruppi locali e di quelli che danno i fornitori collegati (ADR 0024).
+_Avoid_: utenza, profilo
+
+**Identità**:
+Un modo di entrare collegato a un Account: `forum:<user_id>`, `mail:<indirizzo>`, domani altri fornitori. L'id dell'Account è quello della sua prima Identità (ADR 0024).
+
 **Gruppo**:
 Un insieme di Utenti con gli stessi Permessi, con un id e un nome scelti dall'admin. Ogni fornitore di identità traduce i suoi utenti in Gruppi: il forum dai gruppi phpBB, il link via mail con un Gruppo di default (ADR 0022).
 _Avoid_: ruolo

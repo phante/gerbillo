@@ -1,6 +1,6 @@
 # Utenti di Gerbillo: fornitori di identità e permessi
 
-Deciso il 28/11/2026, nel grilling di #41. Estende ADR 0008, che resta valido per gli utenti del forum, e cambia come ADR 0016 decide chi salta la coda.
+Deciso il 28/11/2026, nel grilling di #41. Superato in parte da ADR 0024 (29/11/2026) per identità, ruoli degli esterni e sessioni: restano validi i Permessi, i Gruppi e il link via mail. Estende ADR 0008, che resta valido per gli utenti del forum, e cambia come ADR 0016 decide chi salta la coda.
 
 Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante. Chi carica quindi non deve per forza avere un account del forum. L'identità e i permessi però finiscono nei YAML delle Foto e nel codice delle pagine: vanno fissati prima dell'Avvio, anche se il login degli esterni arriva dopo.
 
