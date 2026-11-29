@@ -56,6 +56,49 @@ class utente
 	}
 
 	/**
+	 * Chiude la sessione del forum di chi esce dal Backend, che poi torna alla Gallery: il logout
+	 * di phpBB (ucp.php?mode=logout) porterebbe sempre alla home del forum. Il Backend manda sid e
+	 * chiave del «ricordami» (k) nel corpo, non come cookie: con _k, session_begin() di app.php
+	 * rigenererebbe la chiave. Cancella la sessione e la sua chiave, come session_kill(); i cookie
+	 * del browser restano, ma non valgono più. Solo da 127.0.0.1.
+	 */
+	public function esci()
+	{
+		if ($this->request->server('REMOTE_ADDR') !== '127.0.0.1')
+		{
+			return new JsonResponse(['errore' => 'solo da 127.0.0.1'], 403);
+		}
+
+		$sid = $this->request->variable('sid', '', false, \phpbb\request\request_interface::POST);
+		$k = $this->request->variable('k', '', false, \phpbb\request\request_interface::POST);
+		if ($sid === '')
+		{
+			return new JsonResponse(['v' => self::VERSIONE, 'uscito' => false]);
+		}
+
+		$sql = 'SELECT session_user_id
+			FROM ' . SESSIONS_TABLE . "
+			WHERE session_id = '" . $this->db->sql_escape($sid) . "'";
+		$result = $this->db->sql_query($sql);
+		$riga = $this->db->sql_fetchrow($result);
+		$this->db->sql_freeresult($result);
+		if (!$riga)
+		{
+			return new JsonResponse(['v' => self::VERSIONE, 'uscito' => false]);
+		}
+
+		$this->db->sql_query('DELETE FROM ' . SESSIONS_TABLE . " WHERE session_id = '" . $this->db->sql_escape($sid) . "'");
+		// La chiave del «ricordami» è salvata come md5, legata all'utente: solo quella di questa sessione.
+		if ($k !== '' && (int) $riga['session_user_id'] !== ANONYMOUS)
+		{
+			$this->db->sql_query('DELETE FROM ' . SESSIONS_KEYS_TABLE . '
+				WHERE user_id = ' . (int) $riga['session_user_id'] . "
+					AND key_id = '" . $this->db->sql_escape(md5($k)) . "'");
+		}
+		return new JsonResponse(['v' => self::VERSIONE, 'uscito' => true]);
+	}
+
+	/**
 	 * L'utente della sessione del cookie _sid, se la sessione è valida con le regole di
 	 * session_begin(), esclusi IP e user agent. Altrimenti null.
 	 */

@@ -17,8 +17,9 @@
 .riquadro { background: #fff; border: 1px solid #e5e5e5; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
 .gap2 { gap: .5rem; }
 .campo { margin-top: 1rem; }
+.campo.mt0 { margin-top: 0; } /* backend.css viene dopo Tachyons: mt0 da solo non basta */
 .campo label, .etichetta { display: block; font-weight: 600; margin-bottom: .25rem; }
-input[type=text], input[type=search], input:not([type]), textarea, select {
+input[type=text], input[type=search], input[type=email], input:not([type]), textarea, select {
     box-sizing: border-box; width: 100%; font: inherit; padding: .5rem;
     border: 1px solid #bbb; border-radius: 4px; background: #fff; color: inherit;
 }
@@ -157,5 +158,7 @@ fieldset.riquadro { min-width: 0; }
 .lista-entita li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; margin-bottom: .5rem; }
 
 /* Pagina d'accesso: i modi d'ingresso affiancati sul computer, in colonna sul telefono. */
-.accessi { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.accessi { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: start; }
+/* Tachyons lascia l'interlinea a 1.15: troppo stretta per i paragrafi. */
+.contenuto p { line-height: 1.5; }
 .accessi .riquadro { margin: 0; }

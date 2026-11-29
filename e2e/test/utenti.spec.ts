@@ -54,7 +54,7 @@ test.describe('Scelta dell\'utente', () => {
   test('uscendo si sceglie di nuovo', async ({ page }) => {
     await entra(page, 'Utente nuovo');
     await page.getByRole('link', { name: 'Esci' }).click();
-    await page.getByRole('link', { name: 'Rientra nel Backend' }).click();
+    await expect(page).toHaveURL(/\/gerbillo\/$/); // si torna alla home della Gallery
     await entra(page, 'Moderatore');
     await expect(page.locator('.utente')).toHaveText('moderatore');
   });

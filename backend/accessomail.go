@@ -1,13 +1,14 @@
 package main
 
 // Accesso con link via mail per chi non ha un account del forum (ADR 0022, #142). Il link vale
-// 15 minuti e si usa una volta: la GET apre una pagina con «Entra», e solo il POST di quel
+// GERBILLO_LINK_MINUTES (15) e si usa una volta (uno nuovo annulla i precedenti, #170): la GET apre una pagina con «Entra», e solo il POST di quel
 // pulsante consuma il token, perché Telegram e i filtri di posta aprono i link da soli. La
 // risposta alla richiesta è sempre la stessa, così non si scopre chi è registrato.
 // L'anagrafica (id mail:<ULID>, mail, nome) sta in GERBILLO_USERS/external.yaml, fuori dal
 // Repository dei contenuti; le sessioni nella cache dell'istanza. La mail non va nei log.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -34,19 +35,18 @@ import (
 )
 
 const (
-	durataLink     = 15 * time.Minute
-	cookieSessione = "gerbillo_sessione"
-	fileEsterni    = "external.yaml"
-	// rispostaRichiesta è la stessa per ogni indirizzo, valido o no, e oltre i limiti.
-	rispostaRichiesta = "Se l'indirizzo è valido, ti è arrivata una mail con il link per entrare. Vale 15 minuti."
+	cookieSessione    = "gerbillo_sessione"
+	fileEsterni       = "external.yaml"
 	notaPrivacy       = "La mail serve solo a mandarti il link di accesso: non compare nelle Foto né altrove."
 	mailCancellazione = "info@progettodighe.it"
 )
 
 type richiestaLink struct {
 	token, email string
+	ritorno      string // la pagina del Backend da cui si è partiti, già controllata da ritornoSicuro
 	scade        time.Time
 	usato        bool
+	annullato    bool // superato da un link più recente per la stessa mail (#170)
 }
 
 type sessioneMail struct {
@@ -69,7 +69,9 @@ type accessoMail struct {
 	durata       time.Duration
 	perIndirizzo int // link all'ora per indirizzo
 	perIP        int // link all'ora per IP
+	minuti       int // durata del link (GERBILLO_LINK_MINUTES)
 	ora          func() time.Time
+	correzioni   bool // c'è «Le tue correzioni» (correzioni/mie): il Backend ha la coda (#45)
 
 	mu        sync.Mutex
 	richieste []richiestaLink
@@ -89,7 +91,8 @@ func accessoMailDaAmbiente(a *ambiente, g gruppiUtenti) *accessoMail {
 	}
 	m := &accessoMail{postino: p, base: a.serve("GERBILLO_URL"), gruppi: g, dirUtenti: a.serve("GERBILLO_USERS"),
 		fileSessioni: filepath.Join(a.serve("GERBILLO_CACHE"), "sessioni-mail.json"), durata: durata,
-		perIndirizzo: numeroDa(a, "GERBILLO_MAIL_PER_INDIRIZZO", 3), perIP: numeroDa(a, "GERBILLO_MAIL_PER_IP", 10)}
+		perIndirizzo: numeroDa(a, "GERBILLO_MAIL_PER_INDIRIZZO", 3), perIP: numeroDa(a, "GERBILLO_MAIL_PER_IP", 10),
+		minuti: numeroDa(a, "GERBILLO_LINK_MINUTES", 15)}
 	return m.avvia()
 }
 
@@ -105,6 +108,9 @@ func numeroDa(a *ambiente, nome string, d int) int {
 func (m *accessoMail) avvia() *accessoMail {
 	if m.ora == nil {
 		m.ora = time.Now
+	}
+	if m.minuti == 0 {
+		m.minuti = 15
 	}
 	m.inviati, m.sessioni = map[string][]time.Time{}, map[string]sessioneMail{}
 	if b, err := os.ReadFile(m.fileSessioni); err == nil {
@@ -148,7 +154,7 @@ func (m *accessoMail) entro(k string, limite int, ora time.Time) bool {
 }
 
 // chiedi prepara il link per email e lo manda, entro i limiti. Non dice mai com'è andata.
-func (m *accessoMail) chiedi(email, ip string) {
+func (m *accessoMail) chiedi(email, ip, ritorno string) {
 	a, err := mail.ParseAddress(strings.TrimSpace(email))
 	if err != nil || a.Name != "" || len(a.Address) > 254 {
 		return
@@ -163,19 +169,26 @@ func (m *accessoMail) chiedi(email, ip string) {
 	}
 	t := casuale()
 	m.richieste = slices.DeleteFunc(m.richieste, func(x richiestaLink) bool { return ora.After(x.scade) })
-	m.richieste = append(m.richieste, richiestaLink{token: t, email: email, scade: ora.Add(durataLink)})
+	// Solo dopo i limiti: una richiesta respinta non annulla il link di nessuno.
+	for i := range m.richieste {
+		if m.richieste[i].email == email {
+			m.richieste[i].annullato = true
+		}
+	}
+	m.richieste = append(m.richieste, richiestaLink{token: t, email: email, ritorno: ritornoSicuro(ritorno),
+		scade: ora.Add(time.Duration(m.minuti) * time.Minute)})
 	m.mu.Unlock()
 	link := m.base + "admin/entra/link?" + url.Values{"t": {t}}.Encode()
-	testo := "Per entrare in Gerbillo apri questo link entro 15 minuti e premi «Entra»:\n\n" + link +
+	testo := "Per entrare in Gerbillo apri questo link entro " + strconv.Itoa(m.minuti) + " minuti e premi «Entra»:\n\n" + link +
 		"\n\nSe non l'hai chiesto tu, ignora questa mail.\n"
 	if err := m.postino.manda(email, "Il tuo link per entrare in Gerbillo", testo); err != nil {
 		log.Printf("accesso via mail: invio fallito: %s", strings.ReplaceAll(err.Error(), email, "<indirizzo>"))
 	}
 }
 
-// consuma restituisce la mail di un token valido, non scaduto e non usato, e lo segna usato.
+// consuma restituisce la richiesta di un token valido, non scaduto e non usato, e la segna usata.
 // Confronta tutti i token a tempo costante.
-func (m *accessoMail) consuma(t string) (string, bool) {
+func (m *accessoMail) consuma(t string) (richiestaLink, bool) {
 	ora := m.ora()
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -185,27 +198,29 @@ func (m *accessoMail) consuma(t string) (string, bool) {
 			trovato = i
 		}
 	}
-	if t == "" || trovato < 0 || m.richieste[trovato].usato || ora.After(m.richieste[trovato].scade) {
-		return "", false
+	if t == "" || trovato < 0 || m.richieste[trovato].usato || m.richieste[trovato].annullato || ora.After(m.richieste[trovato].scade) {
+		return richiestaLink{}, false
 	}
 	m.richieste[trovato].usato = true
-	return m.richieste[trovato].email, true
+	return m.richieste[trovato], true
 }
 
-// valido dice se il token si può ancora usare, senza consumarlo: per la pagina della GET.
 // statoLink dice se il token si può ancora usare, senza consumarlo: per la pagina della GET.
-// Gli stati sono linkValido, linkUsato, linkScaduto e "" per un token che non c'è (incompleto, o
+// Gli stati sono linkValido, linkUsato, linkAnnullato, linkScaduto e "" per un token che non c'è (incompleto, o
 // perso con un riavvio del Backend). Distinguerli non rivela nulla: serve già il token.
-func (m *accessoMail) statoLink(t string) string {
+// Con lo stato dà la pagina di partenza della richiesta, per non perderla chiedendo un altro link.
+func (m *accessoMail) statoLink(t string) (stato, ritorno string) {
 	ora := m.ora()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	stato := ""
 	for _, x := range m.richieste {
 		if t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(x.token)) == 1 {
+			ritorno = x.ritorno
 			switch {
 			case x.usato:
 				stato = linkUsato
+			case x.annullato:
+				stato = linkAnnullato
 			case ora.After(x.scade):
 				stato = linkScaduto
 			default:
@@ -213,26 +228,33 @@ func (m *accessoMail) statoLink(t string) string {
 			}
 		}
 	}
-	return stato
+	return stato, ritorno
 }
 
 const (
-	linkValido  = "valido"
-	linkUsato   = "usato"
-	linkScaduto = "scaduto"
+	linkValido    = "valido"
+	linkUsato     = "usato"
+	linkAnnullato = "annullato"
+	linkScaduto   = "scaduto"
 )
 
 // linkNonValido spiega perché il link non apre la sessione, e offre di chiederne un altro.
-func linkNonValido(w http.ResponseWriter, r *http.Request, stato string) {
-	motivo := "Questo link non vale: può essere incompleto, o il server è ripartito dopo l'invio."
+func (m *accessoMail) linkNonValido(w http.ResponseWriter, r *http.Request, stato, ritorno string) {
+	motivo := "Questo link non funziona: forse è incompleto, o Gerbillo è stato aggiornato dopo l'invio."
 	switch stato {
 	case linkUsato:
 		motivo = "Questo link è già stato usato: ogni link vale una volta sola."
+	case linkAnnullato:
+		motivo = "Hai chiesto un link più recente: usa quello dell'ultima mail."
 	case linkScaduto:
-		motivo = "Questo link è scaduto: vale 15 minuti dall'invio."
+		motivo = "Questo link è scaduto: vale " + strconv.Itoa(m.minuti) + " minuti dall'invio."
 	}
 	// href relativo alla <base>, che è /admin/: «../entra» uscirebbe dal Backend.
-	pagina(w, r, http.StatusOK, "Link non valido", `<p>`+motivo+`</p><p><a class="pulsante" href="entra">Chiedi un nuovo link</a></p>`)
+	nuovo := "entra"
+	if ritorno != "" {
+		nuovo += "?" + url.Values{"ritorno": {ritorno}}.Encode()
+	}
+	pagina(w, r, http.StatusOK, "Link non valido", `<p>`+motivo+`</p><p><a class="pulsante" href="`+template.HTMLEscapeString(nuovo)+`">Chiedi un nuovo link</a></p>`)
 }
 
 func (m *accessoMail) leggiEsterni() ([]esterno, error) {
@@ -355,13 +377,20 @@ func (m *accessoMail) esci(w http.ResponseWriter, r *http.Request) {
 }
 
 // entra risponde a /admin/entra: il modulo con la mail in GET, la richiesta del link in POST.
-func (m *accessoMail) entra(w http.ResponseWriter, r *http.Request) {
-	c := paginaAccesso{Mail: true}
+func (m *accessoMail) entra(w http.ResponseWriter, r *http.Request) { m.entraCon(w, r, "") }
+
+// entraCon è entra con il pulsante del forum, se c'è: chi arriva da «Chiedi un nuovo link» o
+// «Usa un'altra mail» vede gli stessi modi d'ingresso della pagina d'accesso.
+func (m *accessoMail) entraCon(w http.ResponseWriter, r *http.Request, forum string) {
+	c := paginaAccesso{Mail: true, Minuti: m.minuti, Forum: forum, Privacy: notaPrivacy, Ritorno: ritornoSicuro(r.FormValue("ritorno"))}
+	c.Motivo = motivoAccesso(c.Ritorno)
+	titolo := "Entra in Gerbillo" // lo stesso della pagina d'accesso: è la stessa pagina
 	if r.Method == http.MethodPost {
-		m.chiedi(r.PostFormValue("email"), ipDi(r))
-		c.Esito = rispostaRichiesta
+		m.chiedi(r.PostFormValue("email"), ipDi(r), c.Ritorno)
+		// Si ripete l'indirizzo scritto, per vedere un errore di battitura; non dice se è partita.
+		c.Esito, titolo, c.Limite = strings.TrimSpace(r.PostFormValue("email")), "Controlla la posta", m.perIndirizzo
 	}
-	mostraPagina(w, r, "accedi", "Entra con la mail", c)
+	mostraPagina(w, r, "accedi", titolo, c)
 }
 
 // link risponde a /admin/entra/link?t=…: la GET mostra «Entra» senza consumare il token, il
@@ -369,33 +398,65 @@ func (m *accessoMail) entra(w http.ResponseWriter, r *http.Request) {
 func (m *accessoMail) link(w http.ResponseWriter, r *http.Request) {
 	t := r.FormValue("t")
 	if r.Method != http.MethodPost {
-		if s := m.statoLink(t); s != linkValido {
-			linkNonValido(w, r, s)
+		if s, ritorno := m.statoLink(t); s != linkValido {
+			m.linkNonValido(w, r, s, ritorno)
 			return
 		}
-		pagina(w, r, http.StatusOK, "Entra", `<form method="post"><input type="hidden" name="t" value="`+template.HTMLEscapeString(t)+
-			`"><button>Entra</button></form>`)
+		// Il POST serve perché chi controlla le mail per conto di altri apre i link senza consumarli.
+		pagina(w, r, http.StatusOK, "Entra in Gerbillo", `<p>Il link è valido. Premi «Entra» per continuare su questo dispositivo.</p>`+
+			`<form method="post"><input type="hidden" name="t" value="`+template.HTMLEscapeString(t)+
+			`"><button class="pulsante">Entra</button></form>`)
 		return
 	}
-	stato := m.statoLink(r.PostFormValue("t"))
-	email, ok := m.consuma(r.PostFormValue("t"))
+	stato, ritorno := m.statoLink(r.PostFormValue("t"))
+	rl, ok := m.consuma(r.PostFormValue("t"))
 	if !ok {
 		// Doppio clic su «Entra»: il primo POST ha già aperto la sessione, si va avanti.
 		if _, entrato := m.esterno(r); entrato && stato == linkUsato {
-			rimanda(w, "../profilo")
+			rimanda(w, "../"+cmp.Or(ritorno, "profilo"))
 			return
 		}
-		linkNonValido(w, r, stato)
+		m.linkNonValido(w, r, stato, ritorno)
 		return
 	}
-	e, err := m.esternoDi(email)
+	e, err := m.esternoDi(rl.email)
 	if err != nil {
 		log.Printf("anagrafica degli esterni: %v", err)
 		http.Error(w, "errore interno", http.StatusInternalServerError)
 		return
 	}
 	m.apriSessione(w, e.ID)
-	rimanda(w, "../profilo")
+	// Al primo accesso si sceglie il nome, poi si torna alla pagina da cui si era partiti.
+	switch {
+	case e.Name == "" && rl.ritorno != "":
+		rimanda(w, "../profilo?"+url.Values{"ritorno": {rl.ritorno}}.Encode())
+	case rl.ritorno != "":
+		rimanda(w, "../"+rl.ritorno)
+	default:
+		rimanda(w, "../profilo")
+	}
+}
+
+// motivoAccesso dice con un verbo che cosa si stava per fare, dalla pagina di partenza.
+func motivoAccesso(ritorno string) string {
+	switch {
+	case strings.HasPrefix(ritorno, "correzioni/nuova"):
+		return "segnalare una correzione"
+	case strings.HasPrefix(ritorno, "foto/"):
+		return "modificare la Foto"
+	}
+	return ""
+}
+
+// ritornoSicuro accetta solo un percorso relativo a /admin/ (per esempio «foto/123» o
+// «correzioni/nuova?pid=123»), così il ritorno dopo l'accesso non esce mai dal Backend.
+func ritornoSicuro(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || s == "" || u.Scheme != "" || u.Host != "" || u.User != nil || strings.ContainsAny(s, "\\") ||
+		strings.HasPrefix(s, "/") || strings.Contains(s, "..") || strings.HasPrefix(u.Path, "entra") || strings.HasPrefix(u.Path, "esci") {
+		return ""
+	}
+	return s
 }
 
 // profilo risponde a /admin/profilo: il nome, che al primo accesso l'esterno sceglie, e la
@@ -406,34 +467,70 @@ func (m *accessoMail) profilo(w http.ResponseWriter, r *http.Request) {
 		rimanda(w, "entra")
 		return
 	}
-	esito := ""
+	esito, ritorno := "", ritornoSicuro(r.FormValue("ritorno"))
 	if r.Method == http.MethodPost {
 		nome := strings.TrimSpace(r.PostFormValue("nome"))
 		switch {
 		case nome == "" || utf8.RuneCountInString(nome) > 60 || strings.ContainsAny(nome, "<>\r\n"):
-			esito = `<p role="alert">Il nome deve avere da 1 a 60 caratteri, senza &lt; e &gt;.</p>`
+			esito = `<p class="esito errore" role="alert">Il nome deve avere da 1 a 60 caratteri, senza &lt; e &gt;.</p>`
 		default:
 			if err := m.rinomina(e.ID, nome); err != nil {
 				log.Printf("anagrafica degli esterni: %v", err)
 				http.Error(w, "errore interno", http.StatusInternalServerError)
 				return
 			}
-			e.Name, esito = nome, `<p role="status">Salvato.</p>`
+			if ritorno != "" {
+				rimanda(w, ritorno) // relativo a /admin/profilo: resta in /admin/
+				return
+			}
+			e.Name, esito = nome, `<p class="esito ok" role="status">Nome salvato.</p>`
 		}
 	}
-	titolo := "Il tuo nome"
+	titolo, salva, classe := "Il tuo account", "Salva il nome", "pulsante pulsante-secondario"
 	if e.Name == "" {
-		titolo = "Scegli il tuo nome"
+		titolo, salva, classe = "Scegli il tuo nome", "Salva", "pulsante"
+	}
+	if ritorno != "" {
+		salva = "Salva e continua"
 	}
 	cancella := "mailto:" + mailCancellazione + "?" + strings.ReplaceAll(url.Values{
 		"subject": {"Cancellazione dell'account di Gerbillo"},
 		"body":    {"Chiedo di cancellare il mio account di Gerbillo (" + e.ID + ") e la mia mail."},
 	}.Encode(), "+", "%20")
-	pagina(w, r, http.StatusOK, titolo, `<h1>`+titolo+`</h1>`+esito+`<form method="post">`+
-		`<p><label for="nome">Nome che compare sulle tue Foto</label><br><input id="nome" name="nome" maxlength="60" required value="`+
-		template.HTMLEscapeString(e.Name)+`"></p><p><button>Salva</button></p></form>`+
-		`<p><small>`+notaPrivacy+`</small></p>`+
-		`<p><a href="`+template.HTMLEscapeString(cancella)+`">Chiedi la cancellazione dell'account</a> · <a href="esci">Esci</a></p>`)
+	pagina(w, r, http.StatusOK, titolo, esito+m.cosaPuoiFare(e.Name)+`<form class="modulo" method="post">`+
+		`<input type="hidden" name="ritorno" value="`+template.HTMLEscapeString(ritorno)+`">`+
+		`<div class="campo mt0"><label for="nome">Nome pubblico</label>`+
+		`<p class="nota mt0 mb2" id="nome-aiuto">Compare accanto alle tue correzioni. Va bene anche un soprannome; puoi cambiarlo dopo.</p>`+
+		`<input id="nome" name="nome" maxlength="60" required autocomplete="nickname" aria-describedby="nome-aiuto" value="`+template.HTMLEscapeString(e.Name)+`"></div>`+
+		`<div class="campo"><button class="`+classe+`">`+salva+`</button></div></form>`+
+		account(e.Name, cancella))
+}
+
+// cosaPuoiFare è la prima cosa del profilo, che per un esterno fa da pagina iniziale: senza, dopo
+// il nome non si capisce dove andare. Al primo accesso c'è solo il nome.
+func (m *accessoMail) cosaPuoiFare(nome string) string {
+	if nome == "" {
+		return ""
+	}
+	mie := ""
+	if m.correzioni {
+		mie = ` <a class="link underline black-80 ml3" href="correzioni/mie">Le tue correzioni</a>`
+	}
+	return `<h2 class="f5 mt0">Cosa puoi fare</h2>` +
+		`<p>Per proporre una correzione, apri una Foto nella Gallery e premi «Segnala una correzione».</p>` +
+		`<p class="flex items-center flex-wrap"><a class="pulsante" href="../">Vai alla Gallery</a>` + mie + `</p>` +
+		`<h2 class="f5 mt4">Il tuo nome</h2>`
+}
+
+// account sono le azioni sull'account, separate fra loro: al primo accesso, quando si sceglie il
+// nome, non servono.
+func account(nome, cancella string) string {
+	if nome == "" {
+		return ""
+	}
+	return `<p class="mt4"><a class="pulsante pulsante-secondario" href="esci">Esci</a></p>` +
+		`<p class="nota mt4">Vuoi cancellare l'account e la tua mail? <a class="link underline black-80" href="` +
+		template.HTMLEscapeString(cancella) + `">Chiedi la cancellazione</a>.</p>`
 }
 
 // conMail aggiunge l'accesso via mail a un altro fornitore di identità (il forum o l'anteprima).
@@ -453,8 +550,13 @@ func (c conMail) Utente(r *http.Request) *utente {
 type paginaAccesso struct {
 	Forum   string // la pagina di accesso del forum
 	Mail    bool   // il link via mail (#142)
-	Esito   string // dopo la richiesta del link via mail
+	Minuti  int    // quanto vale il link via mail (GERBILLO_LINK_MINUTES)
+	Esito   string // dopo la richiesta del link via mail: l'indirizzo scritto
+	Motivo  string // perché si entra, dalla pagina di partenza: «segnalare una correzione»
+	Limite  int    // link all'ora per indirizzo (GERBILLO_MAIL_PER_INDIRIZZO), detto nella conferma
 	Privacy string
+	// La pagina del Backend da cui si è partiti, relativa a /admin/: il link via mail ci riporta lì.
+	Ritorno string
 }
 
 // invitante è un fornitore che sa dire a un ospite come entrare; ospite è falso quando la
@@ -465,6 +567,14 @@ type invitante interface {
 
 func mostraAccesso(w http.ResponseWriter, r *http.Request, p paginaAccesso) {
 	p.Privacy = notaPrivacy
+	if r.Method == http.MethodGet {
+		ritorno := strings.TrimPrefix(r.URL.Path, "/admin/")
+		if r.URL.RawQuery != "" {
+			ritorno += "?" + r.URL.RawQuery
+		}
+		p.Ritorno = ritornoSicuro(ritorno)
+		p.Motivo = motivoAccesso(p.Ritorno)
+	}
 	mostraPaginaCon(w, r, http.StatusUnauthorized, "accedi", "Entra in Gerbillo", p)
 }
 
@@ -472,12 +582,21 @@ func mostraAccesso(w http.ResponseWriter, r *http.Request, p paginaAccesso) {
 func (c conMail) Accedi(w http.ResponseWriter, r *http.Request) {
 	if inv, ok := c.altro.(invitante); ok && c.m.utente(r) == nil {
 		if p, ospite := inv.invito(r); ospite {
-			p.Mail = true
+			p.Mail, p.Minuti = true, c.m.minuti
 			mostraAccesso(w, r, p)
 			return
 		}
 	}
 	c.altro.Accedi(w, r)
+}
+
+func (c conMail) entra(w http.ResponseWriter, r *http.Request) {
+	forum := ""
+	if inv, ok := c.altro.(invitante); ok {
+		p, _ := inv.invito(r)
+		forum = p.Forum
+	}
+	c.m.entraCon(w, r, forum)
 }
 
 func (c conMail) Esci(w http.ResponseWriter, r *http.Request) {
