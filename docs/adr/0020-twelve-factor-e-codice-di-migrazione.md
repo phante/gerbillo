@@ -1,6 +1,6 @@
 # Gerbillo segue twelve-factor; il codice di Migrazione è dietro un tag
 
-Deciso il 28/11/2026, nel grilling sulla gestione del Repository dei contenuti.
+Deciso il 28/11/2026, nel grilling sulla gestione del Repository dei contenuti. La parte «Configurazione nell'ambiente» è in revisione con #193 (29/11/2026): una sola variabile, `GERBILLO_DATA`, e il resto in `config/`, segreti compresi.
 
 ## Configurazione nell'ambiente
 
