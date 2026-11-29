@@ -60,7 +60,12 @@ func (f *s3Finto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("x-amz-checksum-sha256", sha)
 		}
 		w.Header().Set("ETag", `"`+strconv.Itoa(len(b))+`"`)
-	case http.MethodGet, http.MethodHead:
+	case http.MethodHead:
+		if !strings.Contains(strings.Trim(r.URL.Path, "/"), "/") { // il bucket, per BucketExists
+			return
+		}
+		fallthrough
+	case http.MethodGet:
 		b, ok := f.oggetti[r.URL.Path]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)

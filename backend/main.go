@@ -113,10 +113,12 @@ func serve() error {
 		return err
 	}
 	var uc utenteCorrente
+	var link string
 	if c.bridge != "" {
 		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
 	} else {
-		l := nuovoLinkAnteprima(c.url, c.gruppi)
+		var l *linkAnteprima
+		l, link = nuovoLinkAnteprima(c.url, c.gruppi)
 		// Senza bridge il forum non fa entrare, ma la pagina d'accesso si vede come in produzione.
 		l.forum = c.forumLogin
 		uc = l
@@ -147,6 +149,13 @@ func serve() error {
 		}
 		go red.ogniGiorno(my, c.mail)
 	}
+	// Un messaggio solo all'avvio (avvio.go). Prima del copiatore: gli store che non rispondono
+	// partono già come guasti, e il primo tentativo fallito non manda un altro messaggio.
+	var righe []rigaAvvio
+	if red != nil && red.copie != nil {
+		righe = red.copie.controlla()
+	}
+	mandaAvvio(link, righe)
 	if red != nil && red.copie != nil {
 		avvisiAdmin = red.copie.avvisi
 		go red.copie.gira()

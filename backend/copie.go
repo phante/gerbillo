@@ -103,11 +103,37 @@ func avvisoTelegram(testo string) {
 	}
 }
 
-// gira fa un giro subito, poi uno al minuto. All'avvio avvisa degli store non configurati.
-func (c *copiatore) gira() {
-	for _, p := range c.store.problemi {
-		c.avvisa("Originali: " + html.EscapeString(p) + ". Le copie remote aspettano.")
+// controlla prova gli store per il messaggio di avvio. Uno store remoto che non risponde parte
+// già come guasto: la fascia lo mostra e il primo tentativo fallito non manda un altro avviso.
+func (c *copiatore) controlla() []rigaAvvio {
+	var righe []rigaAvvio
+	if fi, err := os.Stat(c.store.radici[storeGerbillo]); err != nil || !fi.IsDir() {
+		righe = append(righe, rigaAvvio{false, "Store gerbillo: cartella " + html.EscapeString(c.store.radici[storeGerbillo]) + " non leggibile"})
+	} else {
+		righe = append(righe, rigaAvvio{true, "Store gerbillo"})
 	}
+	for _, p := range c.store.problemi {
+		righe = append(righe, rigaAvvio{false, html.EscapeString(p)})
+	}
+	for _, nome := range storiRemoti {
+		r := c.store.remoti[nome]
+		if r == nil {
+			continue
+		}
+		if err := r.prova(); err != nil {
+			c.mu.Lock()
+			*c.remoti[nome] = statoRemoto{Dal: c.ora(), Errore: err.Error()}
+			c.mu.Unlock()
+			righe = append(righe, rigaAvvio{false, fmt.Sprintf("Store %s non risponde: %s", nome, html.EscapeString(err.Error()))})
+			continue
+		}
+		righe = append(righe, rigaAvvio{true, "Store " + nome})
+	}
+	return righe
+}
+
+// gira fa un giro subito, poi uno al minuto.
+func (c *copiatore) gira() {
 	for {
 		c.giro()
 		time.Sleep(time.Minute)

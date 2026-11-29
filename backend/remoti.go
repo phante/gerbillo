@@ -90,6 +90,20 @@ func nuovoRemoto(nome, endpoint, bucket, regione, chiave, segreto string) (*stor
 	return &storeRemoto{nome: nome, bucket: bucket, client: c}, nil
 }
 
+// tempoProva è il massimo per la prova all'avvio, che il Backend aspetta prima di rispondere.
+const tempoProva = 10 * time.Second
+
+// prova dice se lo store risponde e ha il bucket, per il messaggio di avvio.
+func (r *storeRemoto) prova() error {
+	ctx, annulla := context.WithTimeout(context.Background(), tempoProva)
+	defer annulla()
+	ok, err := r.client.BucketExists(ctx, r.bucket)
+	if err == nil && !ok {
+		err = fmt.Errorf("il bucket %s non esiste", r.bucket)
+	}
+	return err
+}
+
 func (r *storeRemoto) leggi(p string) ([]byte, error) {
 	ctx, annulla := context.WithTimeout(context.Background(), tempoRemoto)
 	defer annulla()

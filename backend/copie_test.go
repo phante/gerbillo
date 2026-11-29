@@ -122,7 +122,7 @@ func TestCopieStoreGiu(t *testing.T) {
 	}
 }
 
-// Senza b2 configurato non si blocca niente: s3 riceve la copia, la fascia e l'avviso all'avvio
+// Senza b2 configurato non si blocca niente: s3 riceve la copia, la fascia e il messaggio di avvio
 // lo dicono, e dopo 24 ore il riepilogo del giorno conta la Foto senza tutte le copie.
 func TestCopieStoreNonConfigurato(t *testing.T) {
 	r, _, _, avvisi, ora := copieDiProva(t)
@@ -259,5 +259,33 @@ func TestOperazioniSenzaSincronizzazione(t *testing.T) {
 	}
 	if ops, err := r.operazioni(); err != nil || len(ops) != 0 {
 		t.Errorf("operazioni %+v, %v", ops, err)
+	}
+}
+
+// Il messaggio di avvio è uno: link e store, con ✅ o ❌. Uno store che non risponde all'avvio
+// parte già come guasto: la fascia lo mostra e il primo tentativo fallito non manda altro.
+func TestMessaggioAvvio(t *testing.T) {
+	r, _, b2, avvisi, _ := copieDiProva(t)
+	b2.guasto = true
+	r.copie.store.problemi = []string{"Store s3 configurato a metà: mancano GERBILLO_STORE_S3_BUCKET"}
+	delete(r.copie.store.remoti, storeS3)
+	m := messaggioAvvio("https://dev/gerbillo/admin/accedi?t=a&b", r.copie.controlla())
+	righe := strings.Split(m, "\n")
+	if len(righe) != 5 || !strings.HasPrefix(righe[0], "Gerbillo dev ") ||
+		righe[1] != `✅ <a href="https://dev/gerbillo/admin/accedi?t=a&amp;b">Entra nel Backend</a>, vale fino al prossimo riavvio` ||
+		righe[2] != "✅ Store gerbillo" ||
+		righe[3] != "❌ Store s3 configurato a metà: mancano GERBILLO_STORE_S3_BUCKET" ||
+		!strings.HasPrefix(righe[4], "❌ Store b2 non risponde: ") {
+		t.Fatalf("messaggio:\n%s", m)
+	}
+	if a := r.copie.avvisi(); len(a) != 2 || !strings.HasPrefix(a[1], "Store b2 non risponde da") {
+		t.Errorf("fascia %q", a)
+	}
+	r.copie.giro()
+	if len(*avvisi) != 0 {
+		t.Errorf("avvisi dopo l'avvio %q", *avvisi)
+	}
+	if m := messaggioAvvio("", nil); !strings.HasPrefix(m, "Gerbillo ") || strings.Contains(m, "dev") || strings.Contains(m, "\n") {
+		t.Errorf("senza link: %q", m)
 	}
 }
