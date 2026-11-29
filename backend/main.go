@@ -139,14 +139,14 @@ func serve() error {
 	} else if s != nil {
 		go s.gira(ogni)
 	}
+	var my *configMySQL
+	if os.Getenv("GERBILLO_MYSQL_USER") != "" {
+		var b ambiente
+		cm := leggiConfigMySQL(&b)
+		my = &cm
+	}
 	// Ogni giorno: le Correzioni degli account cancellati si chiudono (#46).
 	if red != nil && red.correzioni != nil {
-		var my *configMySQL
-		if os.Getenv("GERBILLO_MYSQL_USER") != "" {
-			var b ambiente
-			cm := leggiConfigMySQL(&b)
-			my = &cm
-		}
 		go red.ogniGiorno(my, c.mail)
 	}
 	// Un messaggio solo all'avvio (avvio.go). Prima del copiatore: gli store che non rispondono
@@ -160,12 +160,8 @@ func serve() error {
 	}
 	mandaAvvio(link, righe)
 	if red != nil && red.copie != nil {
-		if p, a := postinoDaAmbiente(&ambiente{}), os.Getenv("GERBILLO_ADMIN_EMAIL"); p != nil && a != "" {
-			red.copie.posta = func(oggetto, testo string) {
-				if err := p.manda(a, "Gerbillo: "+oggetto, testo); err != nil {
-					log.Printf("mail all'admin: %v", err)
-				}
-			}
+		if p := postinoDaAmbiente(&ambiente{}); p != nil {
+			red.copie.posta = postaAdmin(p, func() ([]string, error) { return mailAdmin(my, c.gruppi) })
 		}
 		avvisiAdmin = red.copie.avvisi
 		go red.copie.gira()
