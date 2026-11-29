@@ -94,7 +94,7 @@ func sincronizzazioneDaAmbiente(a *ambiente, red *redazione) (*sincronizzazione,
 		a.mancanti = append(a.mancanti, "GERBILLO_SYNC_EVERY (una durata come 24h)")
 	}
 	store := storeDaAmbiente()
-	if store[storeCoppermine] == "" {
+	if store.radici[storeCoppermine] == "" {
 		a.serve("GERBILLO_STORE_COPPERMINE")
 	}
 	impronta, err := nuovaImpronta(store, "")

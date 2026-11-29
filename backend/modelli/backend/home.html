@@ -11,6 +11,7 @@
   <h2 class="f5 mt0">Avvisi del build</h2>
   <ul class="mb0">{{range .Avvisi}}<li>{{.}}</li>{{end}}</ul>
 </section>{{end}}
+{{if .Originali}}<p><a class="link blue" href="originali">Originali</a> <span class="nota">· le copie locali, e quante copie remote hanno</span></p>{{end}}
 <section class="riquadro">
   <h2 class="f5 mt0">Apri una Foto</h2>
   {{template "campo-pid"}}

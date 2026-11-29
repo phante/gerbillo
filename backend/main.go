@@ -83,6 +83,7 @@ func leggiConfigServe() (configServe, error) {
 	}
 	if c.seme != "" {
 		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENTS"), a.serve("GERBILLO_DIST_EDITS"), a.serve("GERBILLO_EDITORIAL_INDEX")
+		a.serve("GERBILLO_STORE_GERBILLO") // dove il Backend scrive gli Originali; gli store remoti no (#186)
 	}
 	// Nell'anteprima i Gruppi di test vengono dal seme, in una cartella scrivibile per
 	// l'anagrafica degli esterni.
@@ -145,6 +146,10 @@ func serve() error {
 			my = &cm
 		}
 		go red.ogniGiorno(my, c.mail)
+	}
+	if red != nil && red.copie != nil {
+		avvisiAdmin = red.copie.avvisi
+		go red.copie.gira()
 	}
 	mux := http.NewServeMux()
 	// Nell'anteprima la Gallery pubblica generata in CI sta nell'immagine (ADR 0011, 0012);

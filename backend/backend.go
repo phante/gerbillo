@@ -39,9 +39,13 @@ type paginaBackend struct {
 	Striscia string // branch e commit dell'anteprima
 	Utente   *utente
 	Corpo    any
-	Sito     string // l'URL del Sito principale (GERBILLO_SITE_URL)
-	Menu     []voce // il menù del Sito, come nella Gallery pubblica (#178)
+	Sito     string   // l'URL del Sito principale (GERBILLO_SITE_URL)
+	Menu     []voce   // il menù del Sito, come nella Gallery pubblica (#178)
+	Avvisi   []string // solo per l'admin: gli store remoti che non vanno (#186)
 }
+
+// avvisiAdmin dà le righe della fascia per l'admin; nil senza copiatore. La imposta serve.
+var avvisiAdmin func() []string
 
 // radice è il percorso relativo che dalla pagina richiesta porta a /admin/. I link sono
 // tutti relativi: dietro nginx l'anteprima sta sotto /gerbillo/, che il Backend non vede.
@@ -70,8 +74,12 @@ func mostraPagina(w http.ResponseWriter, r *http.Request, nome, titolo string, c
 func mostraPaginaCon(w http.ResponseWriter, r *http.Request, codice int, nome, titolo string, corpo any) {
 	sito := envOr("GERBILLO_SITE_URL", "https://progettodighe.it/")
 	// «../» dalla <base> /admin/ è la Gallery, anche dietro nginx con il prefisso.
-	eseguiCon(w, codice, nome, paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo,
-		Sito: sito, Menu: vociMenu(sito, "../")})
+	p := paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo,
+		Sito: sito, Menu: vociMenu(sito, "../")}
+	if avvisiAdmin != nil && p.Utente.Admin() {
+		p.Avvisi = avvisiAdmin()
+	}
+	eseguiCon(w, codice, nome, p)
 }
 
 // pagina è una pagina breve nel layout del Backend: corpo è HTML già sicuro.
@@ -201,6 +209,9 @@ func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	mux.Handle("/admin/blocco/", mod(red.blocco))
 	mux.Handle("/admin/operazioni", mod(red.paginaOperazioni))
 	mux.Handle("/admin/operazioni/", mod(red.paginaOperazioni))
+	if red.copie != nil {
+		mux.Handle("/admin/originali", mod(red.paginaOriginali))
+	}
 	mux.HandleFunc("/admin/entita", conBarra)
 	mux.Handle("/admin/entita/", mod(red.paginaEntita))
 	if red.correzioni != nil {

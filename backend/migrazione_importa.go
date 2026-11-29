@@ -34,7 +34,7 @@ func importa(args []string) error {
 	contenuti := a.serve("GERBILLO_CONTENTS")
 	my := leggiConfigMySQL(&a)
 	store, fileImpronte := storeDaAmbiente(), os.Getenv("GERBILLO_CHECKSUMS")
-	if store[storeCoppermine] == "" && fileImpronte == "" {
+	if store.radici[storeCoppermine] == "" && fileImpronte == "" {
 		a.mancanti = append(a.mancanti, "GERBILLO_STORE_COPPERMINE o GERBILLO_CHECKSUMS")
 	}
 	if err := a.errore(); err != nil {

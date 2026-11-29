@@ -1,0 +1,28 @@
+{{/* Pagina admin degli Originali (#186): le Foto con la copia locale, filtrate per numero di
+     copie remote. «Cancella copia locale» toglie le scelte; con 0 copie remote si rifiuta. */}}
+{{define "originali"}}{{template "testa" .}}
+{{with .Corpo}}
+{{if .Errore}}<p class="esito errore" role="alert">{{.Errore}}</p>{{end}}
+{{with .Esito}}
+  {{if .Cancellate}}<p class="esito ok" role="status">Copia locale cancellata per {{len .Cancellate}} Foto: {{range $i, $p := .Cancellate}}{{if $i}}, {{end}}{{$p}}{{end}}.</p>{{end}}
+  {{if .Rifiutate}}<div class="esito errore" role="alert"><p class="ma0">Non cancellate:</p>
+    <ul class="mv1">{{range .Rifiutate}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+{{end}}
+<p class="nota mt0">Le Foto con l'Originale ancora sul server. Scegli quelle di cui cancellare la copia locale guardando quante copie remote hanno: con nessuna, la copia locale è l'unico Originale e non si cancella.</p>
+<nav class="filtri-copie flex flex-wrap gap2 mb3" aria-label="Copie remote">
+  {{range .Filtri}}<a class="pulsante {{if not .Attivo}}pulsante-secondario{{end}}" href="originali{{if .Valore}}?copie={{.Valore}}{{end}}"{{if .Attivo}} aria-current="page"{{end}}>{{.Testo}} ({{.N}})</a>{{end}}
+</nav>
+{{if .Foto}}<form method="post" action="originali" x-data="{tutte: false}">
+  <label class="db mb2"><input type="checkbox" x-model="tutte" @change="$root.querySelectorAll('input[name=pid]').forEach(c => c.checked = tutte)"> Seleziona tutte ({{len .Foto}})</label>
+  <ul class="lista-originali list pl0 mt0">{{range .Foto}}
+    <li class="riquadro pa2 mb2"><label class="flex items-baseline gap2">
+      <input type="checkbox" name="pid" value="{{.Pid}}">
+      <span class="flex-auto"><a class="link blue b" href="foto/{{.Pid}}">{{.Pid}}</a> <span class="nota">{{.Peso}}</span><br>
+        <code class="f7">{{.Path}}</code><br>
+        <span class="f6">{{if .Remote}}Copie remote: {{range $i, $s := .Remote}}{{if $i}}, {{end}}{{$s}}{{end}}{{else}}Nessuna copia remota{{end}}</span></span>
+    </label></li>{{end}}
+  </ul>
+  <button class="pulsante">Cancella copia locale</button>
+</form>{{else}}<p>Nessuna Foto.</p>{{end}}
+{{end}}
+{{template "piede" .}}{{end}}
