@@ -36,6 +36,7 @@ var comandi = map[string]func([]string) error{"indice-entita": indiceEntita, "va
 	"verifica-gruppi": verificaGruppi}
 
 func main() {
+	adottaNomiVecchi()
 	if len(os.Args) >= 2 && comandi[os.Args[1]] != nil {
 		if err := comandi[os.Args[1]](os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err) // senza data: verifica-gruppi stampa un errore per riga
@@ -70,15 +71,15 @@ type configServe struct {
 
 func leggiConfigServe() (configServe, error) {
 	var a ambiente
-	c := configServe{dist: a.serve("GERBILLO_DIST"), addr: envOr("GERBILLO_ADDR", ":8080"), prefisso: os.Getenv("GERBILLO_PREFISSO"),
-		bridge: os.Getenv("GERBILLO_BRIDGE"), seme: os.Getenv("GERBILLO_SEME"), forumLogin: os.Getenv("GERBILLO_FORUM_LOGIN")}
+	c := configServe{dist: a.serve("GERBILLO_DIST"), addr: envOr("GERBILLO_ADDR", ":8080"), prefisso: os.Getenv("GERBILLO_PREFIX"),
+		bridge: os.Getenv("GERBILLO_BRIDGE"), seme: os.Getenv("GERBILLO_SEED"), forumLogin: os.Getenv("GERBILLO_FORUM_LOGIN")}
 	if c.bridge != "" {
 		c.forumCookie = a.serve("GERBILLO_FORUM_COOKIE")
 	} else {
 		c.url = a.serve("GERBILLO_URL")
 	}
 	if c.seme != "" {
-		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_DIST_MODIFICHE"), a.serve("GERBILLO_REDAZIONE")
+		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENTS"), a.serve("GERBILLO_DIST_EDITS"), a.serve("GERBILLO_EDITORIAL_INDEX")
 	}
 	// Nell'anteprima i Gruppi di test vengono dal seme, in una cartella scrivibile per
 	// l'anagrafica degli esterni.

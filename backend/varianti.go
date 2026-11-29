@@ -41,8 +41,8 @@ var varianti = []variante{
 	{"schermo", 1600, 80}, // visualizzatore
 }
 
-// configVarianti viene dall'ambiente (#131): GERBILLO_CONTENUTI, gli store degli Originali
-// (storeDaAmbiente, ADR 0021) e GERBILLO_VARIANTI (la cartella servita come /gallery/f/).
+// configVarianti viene dall'ambiente (#131): GERBILLO_CONTENTS, gli store degli Originali
+// (storeDaAmbiente, ADR 0021) e GERBILLO_VARIANTS (la cartella servita come /gallery/f/).
 type configVarianti struct {
 	Contenuti string
 	Store     storeOriginali
@@ -61,7 +61,7 @@ func generaVarianti(args []string) error {
 	lavori := fs.Int("j", 1, "Foto in parallelo")
 	fs.Parse(args)
 	var a ambiente
-	c := configVarianti{a.serve("GERBILLO_CONTENUTI"), storeDaAmbiente(), a.serve("GERBILLO_VARIANTI")}
+	c := configVarianti{a.serve("GERBILLO_CONTENTS"), storeDaAmbiente(), a.serve("GERBILLO_VARIANTS")}
 	a.serve("GERBILLO_STORE_COPPERMINE") // oggi l'unico store: senza, nessuna Foto si legge
 	if err := a.errore(); err != nil {
 		return err

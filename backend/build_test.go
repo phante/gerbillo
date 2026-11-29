@@ -120,7 +120,7 @@ func TestRiservatiNonValidi(t *testing.T) {
 	}
 }
 
-// La cartella di GERBILLO_ARRICCHIMENTO si sovrappone file per file a quella dei contenuti (#38, #39).
+// La cartella di GERBILLO_ENRICHMENT si sovrappone file per file a quella dei contenuti (#38, #39).
 func TestLeggiContenutiArricchimentoSovrapposto(t *testing.T) {
 	dir, indice := contenutiProva(t)
 	sopra := t.TempDir()

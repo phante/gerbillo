@@ -85,13 +85,13 @@ func accessoMailDaAmbiente(a *ambiente, g gruppiUtenti) *accessoMail {
 	if p == nil {
 		return nil
 	}
-	durata, err := time.ParseDuration(envOr("GERBILLO_MAIL_SESSIONE", "120h"))
+	durata, err := time.ParseDuration(envOr("GERBILLO_MAIL_SESSION", "120h"))
 	if err != nil {
-		a.mancanti = append(a.mancanti, "GERBILLO_MAIL_SESSIONE (una durata come 120h)")
+		a.mancanti = append(a.mancanti, "GERBILLO_MAIL_SESSION (una durata come 120h)")
 	}
 	m := &accessoMail{postino: p, base: a.serve("GERBILLO_URL"), gruppi: g, dirUtenti: a.serve("GERBILLO_USERS"),
 		fileSessioni: filepath.Join(a.serve("GERBILLO_CACHE"), "sessioni-mail.json"), durata: durata,
-		perIndirizzo: numeroDa(a, "GERBILLO_MAIL_PER_INDIRIZZO", 3), perIP: numeroDa(a, "GERBILLO_MAIL_PER_IP", 10),
+		perIndirizzo: numeroDa(a, "GERBILLO_MAIL_PER_ADDRESS", 3), perIP: numeroDa(a, "GERBILLO_MAIL_PER_IP", 10),
 		minuti: numeroDa(a, "GERBILLO_LINK_MINUTES", 15)}
 	return m.avvia()
 }
@@ -553,7 +553,7 @@ type paginaAccesso struct {
 	Minuti  int    // quanto vale il link via mail (GERBILLO_LINK_MINUTES)
 	Esito   string // dopo la richiesta del link via mail: l'indirizzo scritto
 	Motivo  string // perché si entra, dalla pagina di partenza: «segnalare una correzione»
-	Limite  int    // link all'ora per indirizzo (GERBILLO_MAIL_PER_INDIRIZZO), detto nella conferma
+	Limite  int    // link all'ora per indirizzo (GERBILLO_MAIL_PER_ADDRESS), detto nella conferma
 	Privacy string
 	// La pagina del Backend da cui si è partiti, relativa a /admin/: il link via mail ci riporta lì.
 	Ritorno string

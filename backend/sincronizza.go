@@ -1,7 +1,7 @@
 package main
 
 // Sincronizzazione delle Foto nuove da Coppermine (#133, ADR 0004, ADR 0021). Dall'Avvio allo
-// Switch Coppermine resta un caricamento alternativo: il Backend, ogni GERBILLO_SINCRONIZZAZIONE
+// Switch Coppermine resta un caricamento alternativo: il Backend, ogni GERBILLO_SYNC_EVERY
 // (24h), confronta i pid di Coppermine con i contenuti. Gerbillo è la fonte: dei pid già presenti
 // conta solo il file. I segni vanno in arricchimento come tag interni, e ogni giro con un
 // cambiamento è un commit solo, seguito dal build con la coda del Backend.
@@ -89,9 +89,9 @@ func sincronizzazioneDaAmbiente(a *ambiente, red *redazione) (*sincronizzazione,
 	if os.Getenv("GERBILLO_MYSQL_USER") == "" || red == nil {
 		return nil, 0
 	}
-	ogni, err := time.ParseDuration(envOr("GERBILLO_SINCRONIZZAZIONE", "24h"))
+	ogni, err := time.ParseDuration(envOr("GERBILLO_SYNC_EVERY", "24h"))
 	if err != nil || ogni <= 0 {
-		a.mancanti = append(a.mancanti, "GERBILLO_SINCRONIZZAZIONE (una durata come 24h)")
+		a.mancanti = append(a.mancanti, "GERBILLO_SYNC_EVERY (una durata come 24h)")
 	}
 	store := storeDaAmbiente()
 	if store[storeCoppermine] == "" {

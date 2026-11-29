@@ -767,15 +767,15 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	// Il build del Backend eredita l'ambiente, con i percorsi del Repository dei contenuti di
 	// /tmp e della Gallery delle modifiche al posto di quelli dell'immagine.
 	args := []string{"build", "-confronta", dist, "-redazione", indiceRed}
-	env := append(os.Environ(), "GERBILLO_CONTENUTI="+contenuti, "GERBILLO_INDICE="+filepath.Join(seme, "indice.json"),
-		"GERBILLO_DIST="+modifiche, "GERBILLO_ARRICCHIMENTO=")
+	env := append(os.Environ(), "GERBILLO_CONTENTS="+contenuti, "GERBILLO_INDEX="+filepath.Join(seme, "indice.json"),
+		"GERBILLO_DIST="+modifiche, "GERBILLO_ENRICHMENT=")
 	eseguibile, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
 	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
 		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
-		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTI")), nominatim: nominatimDaAmbiente()}
+		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTS")), nominatim: nominatimDaAmbiente()}
 	if s := os.Getenv("GERBILLO_STATE"); s != "" {
 		r.correzioni = &archivioCorrezioni{dir: filepath.Join(s, "correzioni")}
 	}
