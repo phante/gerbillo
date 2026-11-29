@@ -7,7 +7,7 @@ Un messaggio del bot Telegram arriva subito come notifica, e l'admin sa che chie
 ## Decisione
 
 - **Ogni avviso ha un canale, scelto per l'urgenza:**
-  - **Telegram**, solo per quello che chiede l'attenzione immediata: un processo che si avvia, un errore che crea problemi, una richiesta di moderazione da smaltire;
+  - **Telegram**, solo per quello che chiede l'attenzione immediata: un processo che si avvia, un errore che crea problemi, una coda di moderazione diventata lunga;
   - **la fascia del Backend**, per quello che non è urgente: l'admin la legge quando entra, anche giorni dopo (per esempio gli store degli Originali in `base.html`);
   - **la mail**, per un riepilogo che si legge quando c'è tempo, di solito una o due volte al giorno.
 - **Un messaggio Telegram ha tutto in un colpo solo, ed è conciso.** Contiene le informazioni importanti, messe in evidenza, senza testo di contorno. Non deve servire un secondo messaggio per capire il primo.
