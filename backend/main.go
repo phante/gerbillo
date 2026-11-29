@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,11 +16,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	_ "time/tzdata" // l'immagine distroless non ha i fusi orari
 )
@@ -160,7 +163,37 @@ func serve() error {
 		h = http.StripPrefix(strings.TrimSuffix(c.prefisso, "/"), mux)
 	}
 	log.Printf("gerbillo %s@%s in ascolto su %s", branch, commit, c.addr)
-	return http.ListenAndServe(c.addr, h)
+	return ascoltaFinoAlSegnale(&http.Server{Addr: c.addr, Handler: h}, red)
+}
+
+// tempoArresto è quanto si aspetta, dopo SIGTERM, che finiscano le richieste, il salvataggio e il
+// build in corso (#152). Il container deve concederne almeno altrettanto (docker stop -t, systemd
+// TimeoutStopSec): oltre, il processo muore comunque, e al riavvio si toglie .git/index.lock.
+const tempoArresto = 60 * time.Second
+
+// ascoltaFinoAlSegnale serve finché non arriva SIGTERM o Ctrl-C, poi si ferma in ordine: niente
+// richieste nuove, si aspettano quelle in corso, poi il salvataggio e il build (#152).
+func ascoltaFinoAlSegnale(srv *http.Server, red *redazione) error {
+	segnali := make(chan os.Signal, 1)
+	signal.Notify(segnali, syscall.SIGTERM, os.Interrupt)
+	fine := make(chan error, 1)
+	go func() { fine <- srv.ListenAndServe() }()
+	select {
+	case err := <-fine:
+		return err
+	case s := <-segnali:
+		log.Printf("%v: arresto ordinato, al massimo %s", s, tempoArresto)
+	}
+	ctx, annulla := context.WithTimeout(context.Background(), tempoArresto)
+	defer annulla()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("arresto: richieste ancora aperte: %v", err)
+	}
+	if red != nil {
+		red.ferma(ctx)
+	}
+	log.Print("arresto completato")
+	return nil
 }
 
 // apiTelegram è una variabile per i test.
