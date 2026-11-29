@@ -23,7 +23,7 @@ var (
 // 205 MiB, con un container da 384 MiB (#11).
 type rigeneratore struct {
 	store    storeOriginali
-	varianti string // GERBILLO_VARIANTI: la cartella servita come /gallery/f/
+	varianti string // GERBILLO_VARIANTS: la cartella servita come /gallery/f/
 	lock     sync.Mutex
 	client   *http.Client
 }

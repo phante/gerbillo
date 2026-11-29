@@ -67,7 +67,7 @@ func TestStatoWidget(t *testing.T) {
 	os.WriteFile(dir+"/memory.stat", []byte("anon 52428800\nfile 262144000\nshmem 10485760\n"), 0o644)
 	host := dir + "/stato.json"
 	os.WriteFile(host, []byte("container: running=true oom_killed=false restart=2\n"), 0o644)
-	t.Setenv("GERBILLO_STATO_HOST", host)
+	t.Setenv("GERBILLO_HOST_STATUS", host)
 	r := &redazione{build: func() error { return nil }}
 	r.ultimo = &esitoBuild{Riuscito: true, Fine: time.Date(2026, 10, 25, 9, 30, 0, 0, roma), Durata: 13 * time.Second}
 	w := httptest.NewRecorder()

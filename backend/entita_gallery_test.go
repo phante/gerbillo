@@ -291,19 +291,19 @@ func TestBuildSenzaIndice(t *testing.T) {
 	dir, indice := contenutiProva(t)
 	conEntitaGallery(t, dir)
 	dist := filepath.Join(dir, "dist")
-	t.Setenv("GERBILLO_CONTENUTI", dir)
+	t.Setenv("GERBILLO_CONTENTS", dir)
 	t.Setenv("GERBILLO_DIST", dist)
 	t.Setenv("GERBILLO_BASE", "/g/")
 	for _, c := range []struct {
 		indice string
 		args   []string
 	}{{"", nil}, {indice, []string{"-senza-indice"}}} {
-		t.Setenv("GERBILLO_INDICE", c.indice)
+		t.Setenv("GERBILLO_INDEX", c.indice)
 		if err := build(c.args); err == nil {
-			t.Errorf("build con GERBILLO_INDICE=%q %v riuscito", c.indice, c.args)
+			t.Errorf("build con GERBILLO_INDEX=%q %v riuscito", c.indice, c.args)
 		}
 	}
-	t.Setenv("GERBILLO_INDICE", "")
+	t.Setenv("GERBILLO_INDEX", "")
 	if err := build([]string{"-senza-indice"}); err != nil {
 		t.Fatal(err)
 	}

@@ -457,7 +457,7 @@ func cella(s string) string {
 	return strings.NewReplacer("|", "\\|", "\n", " ").Replace(s)
 }
 
-// nuovaImpronta dà lo sha256 di un file di albums/ (#139). Con un file di impronte (GERBILLO_IMPRONTE,
+// nuovaImpronta dà lo sha256 di un file di albums/ (#139). Con un file di impronte (GERBILLO_CHECKSUMS,
 // righe «percorso<TAB>sha256», solo per i dati di test) prima guarda lì, per non scaricare migliaia
 // di Originali a ogni build dell'anteprima; altrimenti legge il file dallo store coppermine.
 func nuovaImpronta(s storeOriginali, fileImpronte string) (func(string) (string, error), error) {

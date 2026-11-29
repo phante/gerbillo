@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ricalcola testdata/impronte.tsv: lo sha256 degli Originali delle Foto di testdata (#139).
 
-L'Importazione dell'anteprima e della CI lo usa come cache (GERBILLO_IMPRONTE), per non
+L'Importazione dell'anteprima e della CI lo usa come cache (GERBILLO_CHECKSUMS), per non
 scaricare da progettodighe.it migliaia di file a ogni build. Si rilancia solo quando cambia
 testdata/coppermine.sql.gz, dopo scripts/anteprima-gallery.sh (legge seme/importazione/foto/).
 Scarica i file uno per uno, 4 alla volta, senza salvarli.

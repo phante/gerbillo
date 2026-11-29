@@ -20,13 +20,13 @@ ENV HOME=/tmp
 # quelle di scripts/anteprima-gallery.sh: il Backend rifà lo stesso build dopo ogni modifica.
 ARG STRISCIA=""
 ENV GERBILLO_URL=https://dev.progettodighe.it/gerbillo/ \
-    GERBILLO_DIST=/dist GERBILLO_SEME=/seme \
-    GERBILLO_CONTENUTI=/tmp/contenuti GERBILLO_DIST_MODIFICHE=/tmp/dist GERBILLO_REDAZIONE=/tmp/redazione.json \
-    GERBILLO_STATO_HOST=/stato/stato.json GERBILLO_USERS=/tmp/users \
-    GERBILLO_STORE_COPPERMINE=https://progettodighe.it/gallery/albums/ GERBILLO_VARIANTI=/tmp/varianti \
-    GERBILLO_CACHE=/tmp/cache GERBILLO_STATE=/tmp/state GERBILLO_VOCABOLARIO=/seme/vocabolario.yaml \
+    GERBILLO_DIST=/dist GERBILLO_SEED=/seme \
+    GERBILLO_CONTENTS=/tmp/contenuti GERBILLO_DIST_EDITS=/tmp/dist GERBILLO_EDITORIAL_INDEX=/tmp/redazione.json \
+    GERBILLO_HOST_STATUS=/stato/stato.json GERBILLO_USERS=/tmp/users \
+    GERBILLO_STORE_COPPERMINE=https://progettodighe.it/gallery/albums/ GERBILLO_VARIANTS=/tmp/varianti \
+    GERBILLO_CACHE=/tmp/cache GERBILLO_STATE=/tmp/state GERBILLO_VOCABULARY=/seme/vocabolario.yaml \
     GERBILLO_BASE=/gerbillo/ GERBILLO_ALBUMS_URL=https://progettodighe.it/gallery/albums/ \
-    GERBILLO_STRISCIA="${STRISCIA}"
+    GERBILLO_BANNER="${STRISCIA}"
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/gerbillo", "serve"]

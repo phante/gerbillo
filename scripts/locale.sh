@@ -32,7 +32,7 @@ data)
   scripts/mysql-locale.sh
   finto
   GERBILLO_ALBUMS_URL=http://127.0.0.1:8092/albums/ GERBILLO_STORE_COPPERMINE=http://127.0.0.1:8092/albums/ \
-    GERBILLO_IMPRONTE= scripts/anteprima-gallery.sh 127.0.0.1:3306
+    GERBILLO_CHECKSUMS= scripts/anteprima-gallery.sh 127.0.0.1:3306
   ;;
 start)
   # Senza dati di test (o con un seme/ di prima degli Utenti, #140) li genera.

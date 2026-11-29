@@ -75,36 +75,36 @@ func opzioniDaAmbiente() opzioniBuild {
 	return opzioniBuild{
 		base:     envOr("GERBILLO_BASE", "/gallery/"),
 		media:    os.Getenv("GERBILLO_ALBUMS_URL"), // anteprima: albums/ di Coppermine al posto delle Varianti
-		pubblico: envOr("GERBILLO_PUBBLICO", "https://progettodighe.it/gallery/"),
-		sito:     envOr("GERBILLO_SITO", "https://progettodighe.it/"),
-		striscia: os.Getenv("GERBILLO_STRISCIA"),
+		pubblico: envOr("GERBILLO_PUBLIC_URL", "https://progettodighe.it/gallery/"),
+		sito:     envOr("GERBILLO_SITE_URL", "https://progettodighe.it/"),
+		striscia: os.Getenv("GERBILLO_BANNER"),
 	}
 }
 
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza GERBILLO_INDICE né link al sito")
+	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza GERBILLO_INDEX né link al sito")
 	confronta := fs.String("confronta", "", "Gallery già generata: scrive solo i file diversi (anteprima)")
 	redazione := fs.String("redazione", "", "file in cui scrivere l'indice della redazione per il Backend (#49)")
 	fs.Parse(args)
 	var a ambiente
-	contenuti, dist := a.serve("GERBILLO_CONTENUTI"), a.serve("GERBILLO_DIST")
+	contenuti, dist := a.serve("GERBILLO_CONTENTS"), a.serve("GERBILLO_DIST")
 	indice := ""
 	if !*senzaIndice {
-		indice = a.serve("GERBILLO_INDICE")
+		indice = a.serve("GERBILLO_INDEX")
 	}
 	if err := a.errore(); err != nil {
 		return err
 	}
-	// Il flag esplicito: un GERBILLO_INDICE dimenticato toglierebbe in silenzio le Entità del sito.
-	if *senzaIndice && os.Getenv("GERBILLO_INDICE") != "" {
-		return errors.New("uno solo fra GERBILLO_INDICE e -senza-indice")
+	// Il flag esplicito: un GERBILLO_INDEX dimenticato toglierebbe in silenzio le Entità del sito.
+	if *senzaIndice && os.Getenv("GERBILLO_INDEX") != "" {
+		return errors.New("uno solo fra GERBILLO_INDEX e -senza-indice")
 	}
 	o := opzioniDaAmbiente()
 	o.confronta = *confronta
 	cb := configBuild{contenuti: contenuti, dist: dist, indice: indice,
-		arricchimento: os.Getenv("GERBILLO_ARRICCHIMENTO"), redazione: *redazione, o: o}
-	if p := os.Getenv("GERBILLO_VOCABOLARIO"); p != "" {
+		arricchimento: os.Getenv("GERBILLO_ENRICHMENT"), redazione: *redazione, o: o}
+	if p := os.Getenv("GERBILLO_VOCABULARY"); p != "" {
 		voc, err := leggiVocabolario(p)
 		if err != nil {
 			return err
@@ -182,7 +182,7 @@ type builder struct {
 	// per ogni Foto: l'elenco in cui sta (per precedente e successiva) e la sua posizione
 	contesto map[string]contestoFoto
 	mappe    map[string]int // map_ids → Entità che la hanno (stessaMappa)
-	// etichette delle Categorie dal vocabolario (GERBILLO_VOCABOLARIO), per i titoli della
+	// etichette delle Categorie dal vocabolario (GERBILLO_VOCABULARY), per i titoli della
 	// Vista per Categoria (#73); senza, il valore.
 	etichette map[string]string
 }
