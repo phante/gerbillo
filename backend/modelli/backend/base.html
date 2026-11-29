@@ -20,17 +20,30 @@
 <script src="statico/alpine.js" defer></script>
 </head>
 <body class="sans-serif bg-near-white black-80">
-<header class="barra">
-  <a class="marchio link black-80" href="./"><img src="statico/logo.svg" alt="" width="28" height="28"><span>Gerbillo</span></a>
-  {{/* Solo per i Moderatori: per gli altri /admin/widget risponde 401 e il widget direbbe «non disponibile». */}}
-  {{if and .Utente .Utente.Moderatore}}<div id="widget-stato" class="widget"></div>{{end}}
-  {{if and .Utente .Utente.Moderatore}}<form class="cerca" action="foto/" method="get" role="search">
+{{/* L'intestazione della Gallery pubblica, con il menù del Sito (#178), come in modelli/base.html. */}}
+<header class="pd-map-header">
+  <a class="pd-map-brand link black-80" href="{{.Sito}}" title="Home">
+    <img src="statico/logo.svg" alt="ProgettoDighe" width="34" height="34">
+    <span class="fw6">ProgettoDighe</span>
+  </a>
+  <button type="button" class="pd-map-burger-btn" aria-expanded="false" aria-controls="pd-map-nav" aria-label="Apri il menu di navigazione">
+    <span class="pd-map-burger" aria-hidden="true"></span>
+  </button>
+  <nav id="pd-map-nav" class="pd-map-nav-links">
+    {{range .Menu}}<a class="link black-80{{if .N}} b{{end}}" href="{{.URL}}">{{.Testo}}</a>{{end}}
+  </nav>
+</header>
+{{/* La barra tecnica: per chi è entrato. Strumenti solo per i Moderatori: per gli altri
+     /admin/widget risponde 401 e il widget direbbe «non disponibile». */}}
+{{with .Utente}}<div class="barra">
+  {{if .Moderatore}}<a class="marchio link black-80" href="./">Gerbillo</a>
+  <div id="widget-stato" class="widget"></div>
+  <form class="cerca" action="foto/" method="get" role="search">
     <input type="search" name="cerca" placeholder="pid, testo o link" aria-label="Cerca una Foto" enterkeyhint="go">
   </form>{{end}}
-  {{with .Utente}}<span class="utente" title="{{.ID}}">{{.Nome}}</span>{{end}}
-  <a class="link black-60 f6 dn dib-ns" href="../">Gallery</a>
-  {{if .Utente}}<a class="link black-60 f6" href="esci">Esci</a>{{end}}
-</header>
+  <span class="utente" title="{{.ID}}">{{.Nome}}</span>
+  <a class="link black-60 f6" href="esci">Esci</a>
+</div>{{end}}
 <main class="contenuto">
 <h1 class="f3 lh-title mt3 mb3">{{.Titolo}}</h1>
 {{end}}
@@ -38,6 +51,14 @@
 {{define "piede"}}
 </main>
 {{if .Striscia}}<footer class="piede-anteprima">[ANTEPRIMA] {{.Striscia}}</footer>{{end}}
+<script>
+// Menu a comparsa su mobile, come nella Gallery pubblica (modelli/base.html).
+document.addEventListener("click",function(e){
+  var t=e.target.closest&&e.target.closest(".pd-map-burger-btn");if(!t)return;
+  var n=document.getElementById("pd-map-nav"),aperto=n.classList.toggle("is-open");
+  t.setAttribute("aria-expanded",aperto?"true":"false");
+});
+</script>
 </body>
 </html>
 {{end}}

@@ -162,3 +162,87 @@ fieldset.riquadro { min-width: 0; }
 /* Tachyons lascia l'interlinea a 1.15: troppo stretta per i paragrafi. */
 .contenuto p { line-height: 1.5; }
 .accessi .riquadro { margin: 0; }
+
+/* Intestazione della Gallery pubblica (#178): copia delle regole .pd-map-* di sito/map.css, che
+   il Backend non carica (porta con sé la mappa a tutto schermo). Va tenuta allineata. */
+.pd-map-header { background: #fff; border-bottom: 1px solid #e0e0e0; }
+.pd-map-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  z-index: 1200;
+}
+
+.pd-map-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+.pd-map-brand img { display: block; }
+
+/* Navigazione: inline su desktop, hamburger a comparsa su mobile */
+.pd-map-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+.pd-map-nav-links a {
+  padding: 0.35rem 0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pd-map-burger-btn { display: none; }
+
+/* Mobile: nav nascosta, apribile col pulsante hamburger */
+@media (max-width: 48em) {
+  .pd-map-burger-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .pd-map-burger,
+  .pd-map-burger::before,
+  .pd-map-burger::after {
+    width: 22px;
+    height: 2px;
+    background: #333;
+  }
+  .pd-map-burger { position: relative; display: block; }
+  .pd-map-burger::before,
+  .pd-map-burger::after {
+    content: "";
+    position: absolute;
+    left: 0;
+  }
+  .pd-map-burger::before { top: -6px; }
+  .pd-map-burger::after { top: 6px; }
+
+  .pd-map-nav-links { display: none; }
+  .pd-map-nav-links.is-open {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    position: absolute;
+    right: 0.75rem;
+    top: 52px;
+    min-width: 160px;
+    padding: 0.5rem 1rem;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1300;
+  }
+}

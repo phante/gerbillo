@@ -389,3 +389,17 @@ func TestRecuperoConRitorno(t *testing.T) {
 		t.Errorf("entra senza forum o ritorno:\n%s", b)
 	}
 }
+
+// #178: anche le pagine del Backend hanno il menù del Sito; la barra tecnica è solo per chi è entrato.
+func TestIntestazionePubblica(t *testing.T) {
+	m, _, _ := accessoProva(t)
+	w := httptest.NewRecorder()
+	m.entra(w, httptest.NewRequest("GET", "/admin/entra", nil))
+	b := w.Body.String()
+	if !strings.Contains(b, `id="pd-map-nav"`) || !strings.Contains(b, `href="../">Gallery</a>`) || !strings.Contains(b, `href="https://progettodighe.it/dighe/"`) {
+		t.Errorf("menù del Sito mancante:\n%s", b)
+	}
+	if strings.Contains(b, `class="barra"`) {
+		t.Error("barra tecnica per chi non è entrato")
+	}
+}
