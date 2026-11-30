@@ -43,6 +43,7 @@ dati_di_prova() {
     # La configurazione la scrive Ansible (progettodighe-server): resta fra un'immagine e l'altra.
     cp -p "$DATI/config/gerbillo.yaml" "$DATI/config/secrets.yaml" "$DATI.nuova/config/" 2>/dev/null
     chown -R "$UTENTE" "$DATI.nuova"
+    chmod 0750 "$DATI.nuova" "$DATI.nuova/config" # come le crea Ansible
     [ ! -e "$DATI" ] || mv "$DATI" "$DATI.vecchia"
     mv "$DATI.nuova" "$DATI"
     rm -rf "$DATI.vecchia"
