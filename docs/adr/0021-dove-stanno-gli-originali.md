@@ -21,7 +21,7 @@ original:
 
 - **Una voce per ogni copia che esiste**, con lo store, il percorso relativo e l'impronta di quel file.
 - **Si legge dall'alto.** Gerbillo prova la prima voce; se lo store non risponde o l'impronta non coincide, passa alla successiva. L'ordine è quello scritto: nessuna configurazione dice come leggere il dato.
-- **Nel YAML solo nomi logici.** Per ogni store, l'ambiente dice il tipo e dove sta (cartella, bucket, credenziali), come in ADR 0020. Cambiare bucket o fornitore è una variabile, non 25.000 YAML.
+- **Nel YAML solo nomi logici.** Gli store e il loro tipo sono un elenco chiuso nel codice; la configurazione dice solo dove stanno, come in ADR 0028: lo store `gerbillo` è sempre `originals/` dentro `GERBILLO_DATA`, gli altri sono la chiave `stores` di `config/gerbillo.yaml` (endpoint, bucket, regione) e le credenziali in `config/secrets.yaml`. Cambiare bucket è una riga di configurazione, non 25.000 YAML; un fornitore nuovo è codice (rivisto il 29/11/2026).
 - **Il campo non si pubblica** nella Gallery.
 
 ## Store
@@ -39,10 +39,10 @@ Importare da una fonte nuova, per esempio le immagini del forum, vuol dire scriv
 
 1. Il caricamento scrive l'Originale, con gli EXIF filtrati, in `gerbillo` a `AAAA/MM/<pid>.<ext>` (mese del caricamento) e ne calcola lo `sha256`. Il nome del file caricato si butta: può contenere dati personali.
 2. Gerbillo lo copia su ogni store remoto gestito, con lo stesso percorso. La voce si aggiunge in fondo, con un commit, solo quando lo store conferma il checksum SHA-256 (le API di S3 e B2 lo verificano al caricamento).
-3. Quando tutti gli store remoti configurati hanno la copia, la Foto entra in «Copie locali da liberare».
-4. Un admin approva la cancellazione della copia locale, a blocchi dalla pagina admin degli Originali o per la singola Foto dalla sua scheda. Il file si cancella e la voce `gerbillo` esce, con un commit.
+3. La pagina admin degli Originali elenca le Foto con la copia locale, filtrabili per numero di copie remote (0, 1, 2, …). Il sistema non decide quando una copia locale è sicura da togliere: lo decide l'admin, che vede quante copie remote ci sono.
+4. L'admin sceglie «Cancella copia locale», a blocchi dalla pagina o per la singola Foto dalla sua scheda. Il file si cancella e la voce `gerbillo` esce, con un commit. Con 0 copie remote l'operazione si rifiuta: è l'unico Originale, e per toglierlo si elimina la Foto (#183). (Rivisto il 29/11/2026: prima la Foto entrava in «Copie locali da liberare» quando tutti gli store configurati avevano la copia.)
 
-Cosa succede se uno store non risponde (tentativi, avvisi) è in #30.
+**Store remoti in soft fail** (29/11/2026, #186). `gerbillo` è obbligatorio per il servizio Backend; uno store remoto non configurato, configurato a metà o che non risponde non lo ferma. Le copie restano in coda, con tentativi a 1 min, 5 min, 30 min e poi ogni ora. L'admin vede una fascia in cima alle pagine del Backend. Su Telegram lo stato degli store è una riga del messaggio di avvio, poi arriva un messaggio al primo fallimento e uno quando lo store torna a funzionare. Il riepilogo giornaliero delle Foto senza tutte le copie remote dopo 24 ore va per mail agli admin, perché può aspettare (ADR 0023). Resta coperto il caso peggiore: la copia locale e lo snapshot della VM.
 
 Le chiavi di S3 e B2 possono scrivere ma non cancellare, e i bucket hanno il versioning (su B2 anche Object Lock). Le chiavi stanno in `config/secrets.yaml`, che finisce nei backup (ADR 0028): così una chiave uscita da un backup non distrugge le copie remote degli Originali. Va controllato sui bucket di dev prima di usarli.
 
@@ -57,7 +57,7 @@ Le chiavi di S3 e B2 possono scrivere ma non cancellare, e i bucket hanno il ver
 
 L'impronta di una voce si confronta con il file che indica, non con le altre voci.
 
-- **A ogni lettura** (Varianti, rigenerazione di #138) Gerbillo ricalcola l'hash dei byte che ha già in mano. Se non coincide scarta la voce, passa alla successiva e avvisa su Telegram.
+- **A ogni lettura** (Varianti, rigenerazione di #138) Gerbillo ricalcola l'hash dei byte che ha già in mano. Se non coincide scarta la voce, passa alla successiva e lo segnala: la Foto va in «Da sistemare», e su Telegram arriva un messaggio solo per tutta l'operazione, con il numero di Foto, mai uno per Foto (ADR 0023).
 - **Una verifica periodica** nel Backend, con intervallo in `config/gerbillo.yaml`, passa tutte le voci: per S3 e B2 legge il checksum salvato (HeadObject, senza scaricare), per `gerbillo` e `coppermine` ricalcola l'hash dal disco.
 - **La Sincronizzazione** segnala in «Da sistemare» una Foto di Coppermine il cui file è cambiato.
 - **Due copie gestite con impronte diverse** sono un errore, visibile dal YAML stesso.
@@ -74,6 +74,9 @@ Un comando copia gli Originali dove serve e toglie la voce dello store da tutti 
 
 ## Considered Options
 
+- **Store remoti scoperti dalle variabili d'ambiente, tipo compreso** (29/11/2026): scartato. Un fornitore nuovo richiede comunque codice, e un elenco chiuso fa sapere al codice quali store devono esserci.
+- **Backend fermo se manca uno store remoto** (29/11/2026): scartato. La copia locale e lo snapshot della VM coprono l'attesa; basta che l'admin lo sappia.
+- **Soglia automatica per liberare le copie locali** (29/11/2026): scartata. La decide l'admin guardando quante copie remote ha ogni Foto.
 - **Percorso ricavato da `coppermine.filepath` e `filename`, o da una regola nel codice**: scartato. Vale solo per gli Originali di Coppermine, e la regola cambierebbe a ogni nuovo store.
 - **Un percorso unico e l'elenco degli store che hanno la copia**: scartato. Impone lo stesso percorso ovunque, e la Riorganizzazione deve poter rinominare.
 - **Mappa store → percorso, con l'ordine di lettura nell'ambiente**: scartato. Una mappa YAML non ha ordine, e una variabile in più per spiegare come leggere un dato è configurazione oscura.
