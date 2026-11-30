@@ -21,7 +21,7 @@ test('un\'Entità senza pagina sul sito è una pagina come le altre', async ({ p
   await page.goto('cerca/?q=Verzasca');
   await expect(page.locator('#pagine a[href$="dighe/verzasca/"]')).toBeVisible();
 
-  // Il Backend la propone come le altre: i file seme si spostano in entita/ all'avvio.
+  // Il Backend la propone come le altre: i dati di prova la hanno già in entita/.
   const risposta = await page.request.get('admin/suggerimenti/slug?q=Verzasca');
   expect(await risposta.text()).toContain('dighe/verzasca');
 });

@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// gruppiProva è testdata/users/groups.yaml, che replica ADR 0016.
+// gruppiProva è testdata/config/groups.yaml, che replica ADR 0016.
 func gruppiProva(t *testing.T) gruppiUtenti {
 	t.Helper()
-	g, err := leggiGruppi(filepath.Join("..", "testdata", "users", "groups.yaml"))
+	g, err := leggiGruppi(filepath.Join("..", "testdata", "config", "groups.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,16 +54,17 @@ func TestGruppiSbagliati(t *testing.T) {
 		{"- {id: 1, name: A, default: true}\n- {id: 1, name: B}", "id ripetuto"},
 	} {
 		dir := t.TempDir()
-		os.WriteFile(filepath.Join(dir, "groups.yaml"), []byte(c.yaml), 0o644)
-		t.Setenv("GERBILLO_USERS", dir)
-		var a ambiente
-		_, avvio := gruppiDaAmbiente(&a)
-		verifica := verificaGruppi([]string{filepath.Join(dir, "groups.yaml")})
+		os.MkdirAll(filepath.Join(dir, "config"), 0o755)
+		os.WriteFile(filepath.Join(dir, "config", "groups.yaml"), []byte(c.yaml), 0o644)
+		conConfig(t, dir, nil)
+		var a configurazione
+		_, avvio := gruppiDaConfig(&a)
+		verifica := verificaGruppi([]string{filepath.Join(dir, "config", "groups.yaml")})
 		if avvio == nil || verifica == nil || !strings.Contains(avvio.Error(), c.atteso) || avvio.Error() != verifica.Error() {
 			t.Errorf("%s: avvio %v, verifica %v", c.atteso, avvio, verifica)
 		}
 	}
-	if err := verificaGruppi([]string{filepath.Join("..", "testdata", "users", "groups.yaml")}); err != nil {
+	if err := verificaGruppi([]string{filepath.Join("..", "testdata", "config", "groups.yaml")}); err != nil {
 		t.Errorf("groups.yaml di test: %v", err)
 	}
 }

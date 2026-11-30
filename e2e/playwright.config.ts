@@ -1,5 +1,5 @@
 // Test end-to-end del Backend (ADR 0017), a larghezza telefono. Il server è e2e/avvia.sh:
-// richiede dist/ e seme/ di scripts/anteprima-gallery.sh. Con E2E_URL e E2E_LINK (il link di
+// richiede i dati di prova in prova/ di scripts/anteprima-gallery.sh. Con E2E_URL e E2E_LINK (il link di
 // accesso di Telegram) i test girano su un Backend già avviato, per esempio l'anteprima:
 //   E2E_URL=https://dev.progettodighe.it/gerbillo/ E2E_LINK='…' npx playwright test
 import { defineConfig, devices } from '@playwright/test';

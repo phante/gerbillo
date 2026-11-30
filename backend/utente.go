@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 )
@@ -133,7 +132,7 @@ const (
 // utentiAnteprima sono gli utenti di prova tra cui scegliere, nell'ordine della pagina. Hanno i
 // group_id di phpBB, tradotti in Gruppi con groups.yaml come quelli del bridge: 2 REGISTERED,
 // 4 GLOBAL_MODERATORS, 5 ADMINISTRATORS, 7 NEWLY_REGISTERED; 8 è Gallery unlimited nei dati di
-// test (testdata/users/groups.yaml).
+// test (testdata/config/groups.yaml).
 var utentiAnteprima = []struct {
 	chiave, etichetta string
 	id, nome          string
@@ -158,11 +157,11 @@ func (l *linkAnteprima) utenteScelto(chiave string) *utente {
 type linkAnteprima struct {
 	token  string
 	gruppi gruppiUtenti
-	forum  string // GERBILLO_FORUM_LOGIN, solo per mostrare il pulsante del forum
+	forum  string // forum_login, solo per mostrare il pulsante del forum
 }
 
 // nuovoLinkAnteprima genera il token e restituisce anche il link, che va nel messaggio di avvio
-// (avvio.go). base è l'URL pubblico del Backend senza admin/ (GERBILLO_URL), per esempio
+// (avvio.go). base è l'URL pubblico del Backend senza admin/ (url), per esempio
 // https://dev.progettodighe.it/gerbillo/.
 func nuovoLinkAnteprima(base string, g gruppiUtenti) (*linkAnteprima, string) {
 	b := make([]byte, 24)
@@ -170,7 +169,7 @@ func nuovoLinkAnteprima(base string, g gruppiUtenti) (*linkAnteprima, string) {
 	l := &linkAnteprima{token: base64.RawURLEncoding.EncodeToString(b), gruppi: g}
 	// In locale (scripts/locale.sh start) il token resta lo stesso fra i riavvii di Air, così non
 	// si rientra a ogni modifica. Vale solo qui: con il bridge (produzione) il link non esiste.
-	if t := os.Getenv("GERBILLO_PREVIEW_TOKEN"); len(t) >= 32 {
+	if t := cfg["preview_token"]; len(t) >= 32 {
 		l.token = t
 	}
 	return l, base + "admin/accedi?t=" + l.token

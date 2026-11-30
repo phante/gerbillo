@@ -3,11 +3,17 @@
 # Scarica l'immagine dev, ricrea il container se è cambiata, scrive lo stato
 # per /gerbillo/admin/stato e manda allarmi Telegram. Nessun input dall'esterno
 # oltre all'immagine.
+# Dev è un'istanza come la produzione (ADR 0028): GERBILLO_DATA è $DATI, montata in /data. A ogni
+# immagine nuova si svuota, tranne config/gerbillo.yaml e secrets.yaml, e riceve i dati di prova
+# dell'immagine (/prova). Le immagini di prima di ADR 0028 non hanno /prova e leggono ancora
+# l'ambiente da $ENV: lo si passa finché qualche branch le costruisce.
 set -uo pipefail
 IMG=ghcr.io/phante/gerbillo:dev
 NOME=gerbillo-dev
 DIR=/srv/gerbillo-dev
 ENV=/etc/gerbillo-dev.env
+DATI=/var/lib/gerbillo/dev
+UTENTE=65532:65532
 SOGLIA_SWAP_MB=1500
 mkdir -p "$DIR/stato"
 # shellcheck disable=SC1090
@@ -27,9 +33,29 @@ cancella_password() {
   done
 }
 
+# I dati di prova dell'immagine al posto di quelli del container di prima.
+dati_di_prova() {
+  docker rm -f "$NOME-prova" >/dev/null 2>&1
+  docker create --name "$NOME-prova" "$IMG" >/dev/null || return 1
+  rm -rf "$DATI.nuova" "$DATI.vecchia"
+  if docker cp "$NOME-prova:/prova" "$DATI.nuova" >/dev/null 2>&1; then
+    mkdir -p "$DATI.nuova/config"
+    # La configurazione la scrive Ansible (progettodighe-server): resta fra un'immagine e l'altra.
+    cp -p "$DATI/config/gerbillo.yaml" "$DATI/config/secrets.yaml" "$DATI.nuova/config/" 2>/dev/null
+    chown -R "$UTENTE" "$DATI.nuova"
+    chmod 0750 "$DATI.nuova" "$DATI.nuova/config" # come le crea Ansible
+    [ ! -e "$DATI" ] || mv "$DATI" "$DATI.vecchia"
+    mv "$DATI.nuova" "$DATI"
+    rm -rf "$DATI.vecchia"
+  fi
+  rm -rf "$DATI.nuova"
+  docker rm "$NOME-prova" >/dev/null
+}
+
 avvia() {
   cancella_password
   docker rm -f "$NOME" >/dev/null 2>&1
+  dati_di_prova
   docker run -d --name "$NOME" --restart unless-stopped \
     -p 127.0.0.1:8090:8080 \
     --memory 384m --memory-swap 384m --cpus 0.5 --pids-limit 256 \
@@ -37,7 +63,7 @@ avvia() {
     --read-only --tmpfs /tmp:size=200m \
     --log-opt max-size=10m --log-opt max-file=2 \
     --env-file "$ENV" \
-    -v "$DIR/stato:/stato:ro" \
+    -v "$DIR/stato:/stato:ro" -v "$DATI:/data" \
     "$IMG" >/dev/null
 }
 

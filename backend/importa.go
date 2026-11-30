@@ -34,13 +34,13 @@ type configMySQL struct {
 	ssh              string // facoltativo: dal Mac il socket del server arriva da un tunnel (es. ubuntu@prdi.it)
 }
 
-func leggiConfigMySQL(a *ambiente) configMySQL {
-	c := configMySQL{utente: a.serve("GERBILLO_MYSQL_USER"), password: a.serve("GERBILLO_MYSQL_PASSWORD"),
-		socket: os.Getenv("GERBILLO_MYSQL_SOCKET"), indirizzo: os.Getenv("GERBILLO_MYSQL_ADDR"),
-		dbGallery: envOr("GERBILLO_MYSQL_DB_GALLERY", "progettodighe_it_gallery"),
-		dbForum:   envOr("GERBILLO_MYSQL_DB_FORUM", "progettodighe_it_forum"), ssh: os.Getenv("GERBILLO_SSH_HOST")}
+func leggiConfigMySQL(a *configurazione) configMySQL {
+	c := configMySQL{utente: a.serve("mysql.user"), password: a.serve("mysql.password"),
+		socket: cfg["mysql.socket"], indirizzo: cfg["mysql.addr"],
+		dbGallery: confOr("mysql.db_gallery", "progettodighe_it_gallery"),
+		dbForum:   confOr("mysql.db_forum", "progettodighe_it_forum"), ssh: cfg["mysql.ssh_host"]}
 	if c.socket == "" && c.indirizzo == "" {
-		a.mancanti = append(a.mancanti, "GERBILLO_MYSQL_SOCKET o GERBILLO_MYSQL_ADDR")
+		a.mancanti = append(a.mancanti, "mysql.socket o mysql.addr")
 	}
 	return c
 }
@@ -457,7 +457,7 @@ func cella(s string) string {
 	return strings.NewReplacer("|", "\\|", "\n", " ").Replace(s)
 }
 
-// nuovaImpronta dà lo sha256 di un file di albums/ (#139). Con un file di impronte (GERBILLO_CHECKSUMS,
+// nuovaImpronta dà lo sha256 di un file di albums/ (#139). Con un file di impronte (-impronte,
 // righe «percorso<TAB>sha256», solo per i dati di test) prima guarda lì, per non scaricare migliaia
 // di Originali a ogni build dell'anteprima; altrimenti legge il file dallo store coppermine.
 func nuovaImpronta(s storeOriginali, fileImpronte string) (func(string) (string, error), error) {

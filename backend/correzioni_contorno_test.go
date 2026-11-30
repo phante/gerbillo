@@ -76,8 +76,7 @@ func TestCodaLunga(t *testing.T) {
 	vecchia := apiTelegram
 	apiTelegram = s.URL
 	defer func() { apiTelegram = vecchia }()
-	t.Setenv("GERBILLO_TELEGRAM_TOKEN", "TOK")
-	t.Setenv("GERBILLO_TELEGRAM_CHAT_ID", "7")
+	conConfig(t, "", map[string]string{"telegram.token": "TOK", "telegram.chat_id": "7"})
 
 	r := redazioneCorrezioni(t)
 	proponi := func(i int) {

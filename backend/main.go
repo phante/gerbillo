@@ -39,7 +39,10 @@ var comandi = map[string]func([]string) error{"indice-entita": indiceEntita, "va
 	"verifica-gruppi": verificaGruppi}
 
 func main() {
-	adottaNomiVecchi()
+	if err := caricaConfig(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	if len(os.Args) >= 2 && comandi[os.Args[1]] != nil {
 		if err := comandi[os.Args[1]](os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err) // senza data: verifica-gruppi stampa un errore per riga
@@ -58,45 +61,36 @@ func main() {
 	}
 }
 
-// configServe è la configurazione di serve, dall'ambiente (#131).
+// configServe è la configurazione di serve (ADR 0028).
 type configServe struct {
 	dist, addr, prefisso string
 	// Con bridge l'utente corrente è quello del forum (#66); senza, nell'anteprima, è chi si
 	// sceglie dopo il link di accesso mandato su Telegram (#141).
 	bridge, forumLogin, forumCookie, url string
-	// Con seme c'è la modifica diretta dell'anteprima (#43).
-	seme, contenuti, modifiche, redazione string
-	// Gruppi da groups.yaml in GERBILLO_USERS (ADR 0022, #140): un file sbagliato ferma l'avvio.
+	// Gruppi da config/groups.yaml (ADR 0022, #140): un file sbagliato ferma l'avvio.
 	gruppi gruppiUtenti
-	// Con GERBILLO_SMTP_HOST, anche l'accesso con link via mail (#142).
+	// Con smtp.host, anche l'accesso con link via mail (#142).
 	mail *accessoMail
 }
 
 func leggiConfigServe() (configServe, error) {
-	var a ambiente
-	c := configServe{dist: a.serve("GERBILLO_DIST"), addr: envOr("GERBILLO_ADDR", ":8080"), prefisso: os.Getenv("GERBILLO_PREFIX"),
-		bridge: os.Getenv("GERBILLO_BRIDGE"), seme: os.Getenv("GERBILLO_SEED"), forumLogin: os.Getenv("GERBILLO_FORUM_LOGIN")}
+	var a configurazione
+	c := configServe{dist: a.dentro("dist"), addr: confOr("addr", ":8080"), prefisso: cfg["prefix"],
+		bridge: cfg["bridge"], forumLogin: cfg["forum_login"]}
 	if c.bridge != "" {
-		c.forumCookie = a.serve("GERBILLO_FORUM_COOKIE")
+		c.forumCookie = a.serve("forum_cookie")
 	} else {
-		c.url = a.serve("GERBILLO_URL")
+		c.url = a.serve("url")
 	}
-	if c.seme != "" {
-		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENTS"), a.serve("GERBILLO_DIST_EDITS"), a.serve("GERBILLO_EDITORIAL_INDEX")
-		a.serve("GERBILLO_STORE_GERBILLO") // dove il Backend scrive gli Originali; gli store remoti no (#186)
+	// Prima le chiavi che mancano: senza GERBILLO_DATA anche groups.yaml manca.
+	if err := a.errore(); err != nil {
+		return c, err
 	}
-	// Nell'anteprima i Gruppi di test vengono dal seme, in una cartella scrivibile per
-	// l'anagrafica degli esterni.
-	if dir := os.Getenv("GERBILLO_USERS"); c.seme != "" && dir != "" && !esiste(filepath.Join(dir, "groups.yaml")) {
-		if err := os.CopyFS(dir, os.DirFS(filepath.Join(c.seme, "users"))); err != nil {
-			return c, fmt.Errorf("Gruppi dal seme: %w", err)
-		}
-	}
-	g, err := gruppiDaAmbiente(&a)
+	g, err := gruppiDaConfig(&a)
 	if err != nil {
 		return c, err
 	}
-	c.mail = accessoMailDaAmbiente(&a, g)
+	c.mail = accessoMailDaConfig(&a, g)
 	if err := a.errore(); err != nil {
 		return c, err
 	}
@@ -126,22 +120,20 @@ func serve() error {
 	if c.mail != nil {
 		uc = conMail{c.mail, uc}
 	}
-	var red *redazione
-	if c.seme != "" {
-		if red, err = redazioneAnteprima(c.seme, c.contenuti, c.dist, c.modifiche, c.redazione); err != nil {
-			log.Printf("modifica delle Foto non disponibile: %v", err)
-		}
+	red, err := nuovaRedazione()
+	if err != nil {
+		log.Printf("modifica delle Foto non disponibile: %v", err)
 	}
-	// Con GERBILLO_MYSQL_* il Backend sincronizza le Foto nuove da Coppermine (#133).
-	var a ambiente
-	if s, ogni := sincronizzazioneDaAmbiente(&a, red); a.errore() != nil {
+	// Con mysql.* il Backend sincronizza le Foto nuove da Coppermine (#133).
+	var a configurazione
+	if s, ogni := sincronizzazioneDaConfig(&a, red); a.errore() != nil {
 		return a.errore()
 	} else if s != nil {
 		go s.gira(ogni)
 	}
 	var my *configMySQL
-	if os.Getenv("GERBILLO_MYSQL_USER") != "" {
-		var b ambiente
+	if cfg["mysql.user"] != "" {
+		var b configurazione
 		cm := leggiConfigMySQL(&b)
 		my = &cm
 	}
@@ -160,22 +152,17 @@ func serve() error {
 	}
 	mandaAvvio(link, righe)
 	if red != nil && red.copie != nil {
-		if p := postinoDaAmbiente(&ambiente{}); p != nil {
+		if p := postinoDaConfig(&configurazione{}); p != nil {
 			red.copie.posta = postaAdmin(p, func() ([]string, error) { return mailAdmin(my, c.gruppi) })
 		}
 		avvisiAdmin = red.copie.avvisi
 		go red.copie.gira()
 	}
 	mux := http.NewServeMux()
-	// Nell'anteprima la Gallery pubblica generata in CI sta nell'immagine (ADR 0011, 0012);
-	// quella rigenerata dopo una modifica (#43) ha i soli file cambiati, e vince.
-	switch {
-	case !esiste(filepath.Join(c.dist, "index.html")):
-		mux.HandleFunc("/", home)
-	case c.modifiche != "":
-		mux.Handle("/", http.FileServer(sovrapposte{http.Dir(c.modifiche), http.Dir(c.dist)}))
-	default:
+	if esiste(filepath.Join(c.dist, "index.html")) {
 		mux.Handle("/", http.FileServer(http.Dir(c.dist)))
+	} else {
+		mux.HandleFunc("/", home)
 	}
 	rotteBackend(mux, uc, red)
 	var h http.Handler = mux
@@ -241,9 +228,9 @@ func telegramCancella(id int) error {
 // chiamaTelegram chiama un metodo della Bot API sulla chat configurata. Con risposta non nil
 // vi decodifica il JSON restituito.
 func chiamaTelegram(metodo string, v url.Values, risposta any) error {
-	tok, chat := os.Getenv("GERBILLO_TELEGRAM_TOKEN"), os.Getenv("GERBILLO_TELEGRAM_CHAT_ID")
+	tok, chat := cfg["telegram.token"], cfg["telegram.chat_id"]
 	if tok == "" || chat == "" {
-		return fmt.Errorf("GERBILLO_TELEGRAM_TOKEN o GERBILLO_TELEGRAM_CHAT_ID mancanti")
+		return fmt.Errorf("telegram.token o telegram.chat_id mancanti")
 	}
 	v.Set("chat_id", chat)
 	r, err := clientTelegram.PostForm(apiTelegram+"/bot"+tok+"/"+metodo, v)
@@ -270,7 +257,7 @@ func home(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "Gerbillo %s: la Gallery pubblica non è stata generata. Backend: admin/\n", striscia())
 }
 
-// adminSenzaRedazione è la home del Backend quando manca il seme della modifica delle Foto.
+// adminSenzaRedazione è la home del Backend quando manca il Repository dei contenuti.
 func adminSenzaRedazione(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/admin/" {
 		http.NotFound(w, r)
@@ -282,35 +269,6 @@ func adminSenzaRedazione(w http.ResponseWriter, r *http.Request) {
 // conBarra rimanda alla stessa pagina con la barra finale, con un Location relativo.
 func conBarra(w http.ResponseWriter, r *http.Request) {
 	rimanda(w, path.Base(r.URL.Path)+"/")
-}
-
-// sovrapposte serve ogni file dalla prima cartella che lo ha.
-type sovrapposte []http.Dir
-
-func (s sovrapposte) Open(nome string) (http.File, error) {
-	// Le pagine che il build della prima cartella ha tolto non si servono dalle altre (#93).
-	// ponytail: legge .rimosse a ogni richiesta; una cache sul tempo di modifica se pesasse.
-	rel := strings.TrimPrefix(path.Clean("/"+nome), "/")
-	if rel == fileRimosse {
-		return nil, os.ErrNotExist
-	}
-	if b, err := os.ReadFile(filepath.Join(string(s[0]), fileRimosse)); err == nil {
-		// Una cartella senza più index.html sparisce anche lei: niente elenco dei file.
-		if r := strings.Split(string(b), "\n"); slices.Contains(r, rel) || slices.Contains(r, path.Join(rel, "index.html")) {
-			return nil, os.ErrNotExist
-		}
-	}
-	var primo error
-	for _, d := range s {
-		f, err := d.Open(nome)
-		if err == nil {
-			return f, nil
-		}
-		if primo == nil {
-			primo = err
-		}
-	}
-	return nil, primo
 }
 
 func esiste(p string) bool {

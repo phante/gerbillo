@@ -290,20 +290,22 @@ func TestLeggiSitoSezioni(t *testing.T) {
 func TestBuildSenzaIndice(t *testing.T) {
 	dir, indice := contenutiProva(t)
 	conEntitaGallery(t, dir)
-	dist := filepath.Join(dir, "dist")
-	t.Setenv("GERBILLO_CONTENTS", dir)
-	t.Setenv("GERBILLO_DIST", dist)
-	t.Setenv("GERBILLO_BASE", "/g/")
-	for _, c := range []struct {
-		indice string
-		args   []string
-	}{{"", nil}, {indice, []string{"-senza-indice"}}} {
-		t.Setenv("GERBILLO_INDEX", c.indice)
-		if err := build(c.args); err == nil {
-			t.Errorf("build con GERBILLO_INDEX=%q %v riuscito", c.indice, c.args)
-		}
+	d := t.TempDir()
+	if err := os.Symlink(dir, filepath.Join(d, "contents")); err != nil {
+		t.Fatal(err)
 	}
-	t.Setenv("GERBILLO_INDEX", "")
+	os.MkdirAll(filepath.Join(d, "cache"), 0o755)
+	dist := filepath.Join(d, "dist")
+	conConfig(t, d, map[string]string{"base": "/g/"})
+	if err := build(nil); err == nil {
+		t.Error("build senza cache/indice.json né -senza-indice riuscito")
+	}
+	b, _ := os.ReadFile(indice)
+	os.WriteFile(filepath.Join(d, "cache", "indice.json"), b, 0o644)
+	if err := build([]string{"-senza-indice"}); err == nil {
+		t.Error("build con cache/indice.json e -senza-indice riuscito")
+	}
+	os.Remove(filepath.Join(d, "cache", "indice.json"))
 	if err := build([]string{"-senza-indice"}); err != nil {
 		t.Fatal(err)
 	}

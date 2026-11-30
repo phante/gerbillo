@@ -1,10 +1,10 @@
 package main
 
 // Accesso con link via mail per chi non ha un account del forum (ADR 0022, #142). Il link vale
-// GERBILLO_LINK_MINUTES (15) e si usa una volta (uno nuovo annulla i precedenti, #170): la GET apre una pagina con «Entra», e solo il POST di quel
+// mail.link_minutes (15) e si usa una volta (uno nuovo annulla i precedenti, #170): la GET apre una pagina con «Entra», e solo il POST di quel
 // pulsante consuma il token, perché Telegram e i filtri di posta aprono i link da soli. La
 // risposta alla richiesta è sempre la stessa, così non si scopre chi è registrato.
-// L'anagrafica (id mail:<ULID>, mail, nome) sta in GERBILLO_USERS/external.yaml, fuori dal
+// L'anagrafica (id mail:<ULID>, mail, nome) sta in users/external.yaml, fuori dal
 // Repository dei contenuti; le sessioni nella cache dell'istanza. La mail non va nei log.
 
 import (
@@ -62,14 +62,14 @@ type esterno struct {
 
 type accessoMail struct {
 	postino      postino
-	base         string // GERBILLO_URL: l'URL pubblico del Backend senza admin/
+	base         string // url: l'URL pubblico del Backend senza admin/
 	gruppi       gruppiUtenti
 	dirUtenti    string
 	fileSessioni string
 	durata       time.Duration
 	perIndirizzo int // link all'ora per indirizzo
 	perIP        int // link all'ora per IP
-	minuti       int // durata del link (GERBILLO_LINK_MINUTES)
+	minuti       int // durata del link (mail.link_minutes)
 	ora          func() time.Time
 	correzioni   bool // c'è «Le tue correzioni» (correzioni/mie): il Backend ha la coda (#45)
 
@@ -79,25 +79,25 @@ type accessoMail struct {
 	sessioni  map[string]sessioneMail
 }
 
-// accessoMailDaAmbiente è nil senza SMTP: allora l'accesso via mail non compare.
-func accessoMailDaAmbiente(a *ambiente, g gruppiUtenti) *accessoMail {
-	p := postinoDaAmbiente(a)
+// accessoMailDaConfig è nil senza SMTP: allora l'accesso via mail non compare.
+func accessoMailDaConfig(a *configurazione, g gruppiUtenti) *accessoMail {
+	p := postinoDaConfig(a)
 	if p == nil {
 		return nil
 	}
-	durata, err := time.ParseDuration(envOr("GERBILLO_MAIL_SESSION", "120h"))
+	durata, err := time.ParseDuration(confOr("mail.session", "120h"))
 	if err != nil {
-		a.mancanti = append(a.mancanti, "GERBILLO_MAIL_SESSION (una durata come 120h)")
+		a.mancanti = append(a.mancanti, "mail.session (una durata come 120h)")
 	}
-	m := &accessoMail{postino: p, base: a.serve("GERBILLO_URL"), gruppi: g, dirUtenti: a.serve("GERBILLO_USERS"),
-		fileSessioni: filepath.Join(a.serve("GERBILLO_CACHE"), "sessioni-mail.json"), durata: durata,
-		perIndirizzo: numeroDa(a, "GERBILLO_MAIL_PER_ADDRESS", 3), perIP: numeroDa(a, "GERBILLO_MAIL_PER_IP", 10),
-		minuti: numeroDa(a, "GERBILLO_LINK_MINUTES", 15)}
+	m := &accessoMail{postino: p, base: a.serve("url"), gruppi: g, dirUtenti: a.dentro("users"),
+		fileSessioni: a.dentro("cache/sessioni-mail.json"), durata: durata,
+		perIndirizzo: numeroDa(a, "mail.per_address", 3), perIP: numeroDa(a, "mail.per_ip", 10),
+		minuti: numeroDa(a, "mail.link_minutes", 15)}
 	return m.avvia()
 }
 
-func numeroDa(a *ambiente, nome string, d int) int {
-	n, err := strconv.Atoi(envOr(nome, strconv.Itoa(d)))
+func numeroDa(a *configurazione, nome string, d int) int {
+	n, err := strconv.Atoi(confOr(nome, strconv.Itoa(d)))
 	if err != nil || n < 1 {
 		a.mancanti = append(a.mancanti, nome+" (un numero positivo)")
 	}
@@ -550,10 +550,10 @@ func (c conMail) Utente(r *http.Request) *utente {
 type paginaAccesso struct {
 	Forum   string // la pagina di accesso del forum
 	Mail    bool   // il link via mail (#142)
-	Minuti  int    // quanto vale il link via mail (GERBILLO_LINK_MINUTES)
+	Minuti  int    // quanto vale il link via mail (mail.link_minutes)
 	Esito   string // dopo la richiesta del link via mail: l'indirizzo scritto
 	Motivo  string // perché si entra, dalla pagina di partenza: «segnalare una correzione»
-	Limite  int    // link all'ora per indirizzo (GERBILLO_MAIL_PER_ADDRESS), detto nella conferma
+	Limite  int    // link all'ora per indirizzo (mail.per_address), detto nella conferma
 	Privacy string
 	// La pagina del Backend da cui si è partiti, relativa a /admin/: il link via mail ci riporta lì.
 	Ritorno string

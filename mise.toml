@@ -4,7 +4,7 @@ go = "1.27.3"
 "go:github.com/air-verse/air" = "1.67.4"
 
 [env]
-# Configurazione locale (ADR 0020, #131): copia .env.esempio in .env, fuori da git.
+# .env, fuori da git: solo le GERBILLO_SMTP_* per scripts/locale.sh start (docs/anteprima.md).
 _.file = ".env"
 
 # Gerbillo in locale con i dati di test (scripts/locale.sh, docs/anteprima.md).

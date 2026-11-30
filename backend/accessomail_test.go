@@ -286,7 +286,7 @@ func TestLinkAnnullato(t *testing.T) {
 	}
 }
 
-// GERBILLO_LINK_MINUTES cambia la durata e i testi che la dicono.
+// mail.link_minutes cambia la durata e i testi che la dicono.
 func TestDurataLink(t *testing.T) {
 	m, p, ora := accessoProva(t)
 	m.minuti = 30

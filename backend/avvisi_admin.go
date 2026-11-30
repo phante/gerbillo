@@ -11,7 +11,7 @@ import (
 )
 
 // mailAdmin sono gli indirizzi degli admin. Il forum li dà dal MySQL, con gerbillo_ro
-// (docs/handoff/186-mail-admin-gerbillo-ro.md); senza GERBILLO_MYSQL_* non ce ne sono.
+// (docs/handoff/186-mail-admin-gerbillo-ro.md); senza mysql.* non ce ne sono.
 // shortcut: gli esterni (link via mail) hanno solo il Gruppo di default, quindi oggi non sono
 // mai admin; quando avranno un Gruppo proprio, le loro mail si aggiungono qui.
 func mailAdmin(my *configMySQL, g gruppiUtenti) ([]string, error) {

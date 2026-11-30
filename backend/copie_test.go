@@ -270,14 +270,14 @@ func TestOperazioniSenzaSincronizzazione(t *testing.T) {
 func TestMessaggioAvvio(t *testing.T) {
 	r, _, b2, avvisi, _ := copieDiProva(t)
 	b2.guasto = true
-	r.copie.store.problemi = []string{"Store s3 configurato a metà: mancano GERBILLO_STORE_S3_BUCKET"}
+	r.copie.store.problemi = []string{"Store s3 configurato a metà: mancano stores.s3.bucket"}
 	delete(r.copie.store.remoti, storeS3)
 	m := messaggioAvvio("https://dev/gerbillo/admin/accedi?t=a&b", r.copie.controlla())
 	righe := strings.Split(m, "\n")
 	if len(righe) != 5 || !strings.HasPrefix(righe[0], "Gerbillo dev ") ||
 		righe[1] != `✅ <a href="https://dev/gerbillo/admin/accedi?t=a&amp;b">Entra nel Backend</a>, vale fino al prossimo riavvio` ||
 		righe[2] != "✅ Store gerbillo" ||
-		righe[3] != "❌ Store s3 configurato a metà: mancano GERBILLO_STORE_S3_BUCKET" ||
+		righe[3] != "❌ Store s3 configurato a metà: mancano stores.s3.bucket" ||
 		!strings.HasPrefix(righe[4], "❌ Store b2 non risponde: ") {
 		t.Fatalf("messaggio:\n%s", m)
 	}

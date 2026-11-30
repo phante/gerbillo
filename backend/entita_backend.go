@@ -293,7 +293,7 @@ func (r *redazione) schedaEntita(w http.ResponseWriter, req *http.Request, slug 
 	var f *fileEntitaGallery
 	if e.Draft {
 		if f, err = r.leggiFileEntita(slug); errors.Is(err, os.ErrNotExist) {
-			c.Modificabile = false // viene dal seme dell'anteprima o da un Livello sovrapposto
+			c.Modificabile = false // viene da un Livello sovrapposto
 		} else if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

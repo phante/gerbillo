@@ -95,21 +95,20 @@ type redazione struct {
 
 	salvataggio sync.Mutex // un salvataggio alla volta
 
-	// Indice della redazione (#49): fileIndice lo riscrivono i build del Backend, semeIndice
-	// è quello del seme, finché non ne finisce uno.
-	fileIndice, semeIndice string
-	elenco                 atomic.Pointer[indiceRedazione]
+	// Indice della redazione (#49), in cache/: lo riscrivono i build del Backend.
+	fileIndice string
+	elenco     atomic.Pointer[indiceRedazione]
 
-	voc   *vocabolario // nil: le Categorie non si controllano (nessun vocabolario nel seme)
+	voc   *vocabolario // nil: le Categorie non si controllano (manca config/vocabulary.yaml)
 	cache cacheVoci    // voci note per i chip (#53)
 	opz   opzioniBuild // le opzioni del build, per le immagini nella scheda (#55)
 
 	rigenera *rigeneratore // nil: niente «Rigenera le Varianti» (#138)
-	copie    *copiatore    // nil senza GERBILLO_STORE_GERBILLO: niente copie remote né pagina degli Originali (#186)
+	copie    *copiatore    // nil: niente copie remote né pagina degli Originali (#186)
 
 	nominatim *nominatim // nil: le aree delle Entità non si propongono (#62)
 
-	correzioni *archivioCorrezioni // nil senza GERBILLO_STATE: niente Correzioni (#45)
+	correzioni *archivioCorrezioni // nil: niente Correzioni (#45)
 	codaLunga  atomic.Bool         // già avvisato che la coda supera sogliaCoda (ADR 0023)
 
 	mu              sync.Mutex
@@ -765,77 +764,36 @@ func (r *redazione) ricalcola(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprint(w, `<span class="nota" role="status">Build richiesto: segui il widget in alto.</span>`)
 }
 
-// redazioneAnteprima prepara la modifica diretta nell'anteprima (ADR 0011). L'immagine ha in
-// seme/ l'Importazione dei dati di test, l'Indice delle Entità e testdata/arricchimento; le opzioni
-// del build vengono dall'ambiente, come nella CI (#131). All'avvio il Backend crea in /tmp un Repository dei
-// contenuti con il solo Livello di arricchimento (l'Importazione resta nell'immagine), e i
-// build scrivono in /tmp solo i file diversi dalla Gallery dell'immagine. Senza seme/
-// la modifica non c'è.
-func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*redazione, error) {
-	if !esiste(filepath.Join(seme, "indice.json")) {
+// nuovaRedazione prepara la modifica delle Foto sui dati dell'istanza (ADR 0028): il Repository
+// dei contenuti, l'Indice delle Entità in cache/ e la Gallery in dist/. Dev ha gli stessi file,
+// copiati dai dati di prova. Senza Repository dei contenuti la modifica non c'è.
+func nuovaRedazione() (*redazione, error) {
+	contenuti := dentroDati("contents")
+	if contenuti == "" || !esiste(filepath.Join(contenuti, ".git")) {
 		return nil, nil
-	}
-	if !esiste(filepath.Join(contenuti, ".git")) {
-		if err := os.MkdirAll(contenuti, 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.Symlink(filepath.Join(seme, "importazione"), filepath.Join(contenuti, "importazione")); err != nil {
-			return nil, err
-		}
-		if err := os.CopyFS(filepath.Join(contenuti, "arricchimento"), os.DirFS(filepath.Join(seme, "arricchimento"))); err != nil {
-			return nil, err
-		}
-		// Le Entità della Gallery stanno fuori dal Livello di arricchimento (ADR 0018).
-		if semeEntita := filepath.Join(contenuti, "arricchimento", "entita"); esiste(semeEntita) {
-			if err := os.Rename(semeEntita, filepath.Join(contenuti, "entita")); err != nil {
-				return nil, err
-			}
-			if err := registra(contenuti, "entita", "anteprima: Entità da testdata/arricchimento/entita", ""); err != nil {
-				return nil, err
-			}
-		}
-		if err := registra(contenuti, "arricchimento", "anteprima: Livello di arricchimento da testdata/arricchimento", ""); err != nil {
-			return nil, err
-		}
 	}
 	// Un commit interrotto da un arresto brusco lascia il lock, e ogni salvataggio dopo fallirebbe:
 	// all'avvio nessun git è in corso, quindi si toglie (#152).
 	if err := os.Remove(filepath.Join(contenuti, ".git", "index.lock")); err == nil {
 		log.Print("Repository dei contenuti: tolto .git/index.lock lasciato da un arresto brusco")
 	}
-	opz := opzioniDaAmbiente()
-	// Il build del Backend eredita l'ambiente, con i percorsi del Repository dei contenuti di
-	// /tmp e della Gallery delle modifiche al posto di quelli dell'immagine.
-	args := []string{"build", "-confronta", dist, "-redazione", indiceRed}
-	env := append(os.Environ(), "GERBILLO_CONTENTS="+contenuti, "GERBILLO_INDEX="+filepath.Join(seme, "indice.json"),
-		"GERBILLO_DIST="+modifiche, "GERBILLO_ENRICHMENT=")
+	// Il build del Backend è lo stesso comando, con la stessa GERBILLO_DATA.
+	indiceRed := dentroDati("cache/redazione.json")
+	args := []string{"build", "-redazione", indiceRed}
 	eseguibile, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	store := storeDaAmbiente()
-	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
-		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
-		rigenera: nuovoRigeneratore(store, os.Getenv("GERBILLO_VARIANTS")), nominatim: nominatimDaAmbiente()}
-	if dir := store.radici[storeGerbillo]; dir != "" {
-		// Nell'anteprima le copie locali di prova vengono dal seme, la prima volta (#186).
-		if da := filepath.Join(seme, "originals"); esiste(da) && !esiste(filepath.Join(dir, ".dal-seme")) {
-			if err := os.CopyFS(dir, os.DirFS(da)); err != nil {
-				return nil, fmt.Errorf("copie locali dal seme: %w", err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, ".dal-seme"), nil, 0o644); err != nil {
-				return nil, err
-			}
-		}
-		r.copie = nuovoCopiatore(r, store, os.Getenv("GERBILLO_CACHE"))
-	}
-	if s := os.Getenv("GERBILLO_STATE"); s != "" {
-		r.correzioni = &archivioCorrezioni{dir: filepath.Join(s, "correzioni")}
-	}
+	store := storeDaConfig()
+	r := &redazione{contenuti: contenuti, indice: dentroDati("cache/indice.json"),
+		fileIndice: indiceRed, opz: opzioniDaConfig(),
+		rigenera: nuovoRigeneratore(store, dentroDati("media")), nominatim: nominatimDaConfig(),
+		correzioni: &archivioCorrezioni{dir: dentroDati("state/correzioni")}}
+	r.copie = nuovoCopiatore(r, store, dentroDati("cache"))
 	if err := r.caricaIndice(); err != nil {
 		log.Printf("indice della redazione: %v", err)
 	}
-	if voc, err := leggiVocabolario(filepath.Join(seme, "vocabolario.yaml")); err != nil {
+	if voc, err := leggiVocabolario(dentroDati("config/vocabulary.yaml")); err != nil {
 		log.Printf("vocabolario: %v; le Categorie non si controllano", err)
 	} else {
 		r.usaVocabolario(voc)
@@ -847,7 +805,6 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	}
 	r.build = func() error {
 		cmd := exec.Command(eseguibile, args...)
-		cmd.Env = env
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 		return cmd.Run()
 	}

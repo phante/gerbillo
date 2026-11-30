@@ -4,6 +4,8 @@ Deciso il 28/11/2026, nel grilling sulla gestione del Repository dei contenuti.
 
 ## Configurazione nell'ambiente
 
+> Sostituita da ADR 0028: una sola variabile, `GERBILLO_DATA`, e la configurazione in `config/`.
+
 Gerbillo segue le linee guida di [twelve-factor](https://12factor.net/). Per la configurazione (fattore III):
 
 - **Unica fonte: variabili d'ambiente `GERBILLO_*`.** `gerbillo.toml` sparisce. Sul Mac un `.env` ignorato da git, caricato da `mise`; sul server `EnvironmentFile=` di systemd o `env_file:` di compose. I segreti (MySQL, token) seguono la stessa strada.
