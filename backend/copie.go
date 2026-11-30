@@ -66,7 +66,7 @@ type statoCopie struct {
 type copiatore struct {
 	red    *redazione
 	store  storeOriginali
-	file   string // nella cache; "" senza GERBILLO_CACHE: lo stato vive solo in memoria
+	file   string // nella cache; "" senza GERBILLO_DATA: lo stato vive solo in memoria
 	ora    func() time.Time
 	avvisa func(testo string)          // Telegram: guasti che cominciano e finiscono
 	posta  func(oggetto, testo string) // mail all'admin: il riepilogo, che può aspettare (ADR 0023)

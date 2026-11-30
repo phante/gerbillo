@@ -1,0 +1,78 @@
+# $GERBILLO_DATA/config/gerbillo.yaml (ADR 0028, #193): la configurazione dell'istanza, senza
+# segreti (quelli stanno in secrets.yaml). Una chiave sconosciuta ferma l'avvio. Le chiavi senza
+# valore qui sotto sono obbligatorie per i comandi indicati; quelle commentate hanno un default o
+# servono solo in certi casi. I percorsi non ci sono: sono fissi dentro GERBILLO_DATA.
+
+# --- Backend (serve) ---
+# URL pubblico del Backend senza admin/, per il link di accesso. Obbligatoria senza bridge.
+url: https://dev.progettodighe.it/gerbillo/
+# addr: ":8080"
+# Come nginx dell'anteprima, che toglie il prefisso
+# prefix: /gerbillo/
+# Con il forum (ADR 0008): URL del controller del bridge, su 127.0.0.1
+# bridge: ""
+# Obbligatoria con bridge
+# forum_cookie: phpbb3_brrc7
+# Pagina di accesso del forum. Senza bridge (anteprima) mostra solo il pulsante, che non fa entrare.
+# forum_login: https://progettodighe.it/forum/ucp.php?mode=login
+# Stato dell'host scritto dal timer del server (solo dev)
+# host_status: /stato/stato.json
+# Reverse geocoding delle aree delle Entità (#62)
+# nominatim: https://nominatim.openstreetmap.org
+
+# --- Build della Gallery pubblica (default della produzione) ---
+# base: /gallery/
+# public_url: https://progettodighe.it/gallery/
+# site_url: https://progettodighe.it/
+# Anteprima: URL di albums/ di Coppermine al posto delle Varianti
+# albums_url: ""
+# Striscia in fondo alle pagine; {version} diventa branch e commit del binario (dev)
+# banner: "{version}"
+
+# --- Originali (ADR 0021, #186) ---
+stores:
+  # Varianti, importa: lo store coppermine, la cartella albums/ o il suo URL
+  coppermine: https://progettodighe.it/gallery/albums/
+  # Store remoti s3 e b2: tutte le chiavi, comprese le due in secrets.yaml, o nessuna. Uno store
+  # che manca o non risponde non ferma il Backend: le copie aspettano, e l'admin lo vede.
+  # endpoint è un host (HTTPS) o un URL http:// (minio in locale).
+  s3:
+    endpoint: s3.eu-central-1.amazonaws.com
+    bucket: ""
+    region: eu-central-1
+  b2:
+    endpoint: s3.eu-central-003.backblazeb2.com
+    bucket: ""
+    region: eu-central-003
+
+# --- MySQL di Coppermine (importa; con serve, Sincronizzazione e mail agli admin) ---
+mysql:
+  user: gerbillo_ro
+  # Sul server; con ssh_host è quello remoto. addr è TCP al posto del socket.
+  socket: /var/run/mysqld/mysqld.sock
+  addr: ""
+  db_gallery: progettodighe_it_gallery
+  db_forum: progettodighe_it_forum
+  # Solo dal Mac: tunnel ssh -L verso il socket
+  ssh_host: ""
+# Con mysql: ogni quanto sincronizzare le Foto nuove da Coppermine (#133)
+# sync_every: 24h
+
+# --- Mail (#142, ADR 0022, 0023) ---
+# Con smtp.host compare l'accesso con link via mail, e le mail agli admin partono; servono anche
+# le altre chiavi smtp e url.
+smtp:
+  host: mail.tophost.it
+  port: 587
+  user: ""
+  from: gerbillo@progettodighe.it
+mail:
+  session: 120h
+  per_address: 3
+  per_ip: 10
+  # Minuti di validità del link via mail
+  link_minutes: 15
+
+# --- Telegram (ADR 0023): senza, gli avvisi restano nel log ---
+telegram:
+  chat_id: ""

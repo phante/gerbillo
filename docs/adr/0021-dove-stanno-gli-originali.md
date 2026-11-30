@@ -44,6 +44,8 @@ Importare da una fonte nuova, per esempio le immagini del forum, vuol dire scriv
 
 Cosa succede se uno store non risponde (tentativi, avvisi) è in #30.
 
+Le chiavi di S3 e B2 possono scrivere ma non cancellare, e i bucket hanno il versioning (su B2 anche Object Lock). Le chiavi stanno in `config/secrets.yaml`, che finisce nei backup (ADR 0028): così una chiave uscita da un backup non distrugge le copie remote degli Originali. Va controllato sui bucket di dev prima di usarli.
+
 ## Foto di Coppermine
 
 - L'Importazione e la Sincronizzazione scrivono una sola voce `coppermine`, con `filepath` + `filename` di Coppermine e l'impronta del file in `albums/`. Non esistono campi `coppermine.filepath` e `coppermine.filename` separati.
@@ -56,7 +58,7 @@ Cosa succede se uno store non risponde (tentativi, avvisi) è in #30.
 L'impronta di una voce si confronta con il file che indica, non con le altre voci.
 
 - **A ogni lettura** (Varianti, rigenerazione di #138) Gerbillo ricalcola l'hash dei byte che ha già in mano. Se non coincide scarta la voce, passa alla successiva e avvisa su Telegram.
-- **Una verifica periodica** nel Backend, con intervallo nell'ambiente, passa tutte le voci: per S3 e B2 legge il checksum salvato (HeadObject, senza scaricare), per `gerbillo` e `coppermine` ricalcola l'hash dal disco.
+- **Una verifica periodica** nel Backend, con intervallo in `config/gerbillo.yaml`, passa tutte le voci: per S3 e B2 legge il checksum salvato (HeadObject, senza scaricare), per `gerbillo` e `coppermine` ricalcola l'hash dal disco.
 - **La Sincronizzazione** segnala in «Da sistemare» una Foto di Coppermine il cui file è cambiato.
 - **Due copie gestite con impronte diverse** sono un errore, visibile dal YAML stesso.
 

@@ -18,8 +18,8 @@ import (
 
 var dirCgroup = "/sys/fs/cgroup/"
 
-// fileHost è lo stato dell'host scritto dal timer del server (GERBILLO_HOST_STATUS, solo nell'anteprima).
-func fileHost() string { return os.Getenv("GERBILLO_HOST_STATUS") }
+// fileHost è lo stato dell'host scritto dal timer del server (host_status, solo su dev).
+func fileHost() string { return cfg["host_status"] }
 
 type corpoStato struct {
 	Avvio, Da            string

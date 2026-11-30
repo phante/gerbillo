@@ -1,7 +1,7 @@
 package main
 
 // Mail dal Backend (ADR 0022, #142): net/smtp della libreria standard, con STARTTLS se il server
-// lo offre (smtp.SendMail). Configurazione in GERBILLO_SMTP_*: senza, le funzioni che mandano
+// lo offre (smtp.SendMail). Configurazione in smtp.*: senza, le funzioni che mandano
 // mail non compaiono.
 
 import (
@@ -9,7 +9,6 @@ import (
 	"mime"
 	"net"
 	"net/smtp"
-	"os"
 	"strings"
 	"time"
 )
@@ -23,14 +22,14 @@ type postinoSMTP struct {
 	indirizzo, utente, password, mittente string
 }
 
-// postinoDaAmbiente è nil se GERBILLO_SMTP_HOST non c'è; con l'host servono anche le altre.
-func postinoDaAmbiente(a *ambiente) postino {
-	host := os.Getenv("GERBILLO_SMTP_HOST")
+// postinoDaConfig è nil se smtp.host non c'è; con l'host servono anche le altre.
+func postinoDaConfig(a *configurazione) postino {
+	host := cfg["smtp.host"]
 	if host == "" {
 		return nil
 	}
-	return &postinoSMTP{net.JoinHostPort(host, a.serve("GERBILLO_SMTP_PORT")), a.serve("GERBILLO_SMTP_USER"),
-		a.serve("GERBILLO_SMTP_PASSWORD"), a.serve("GERBILLO_SMTP_FROM")}
+	return &postinoSMTP{net.JoinHostPort(host, a.serve("smtp.port")), a.serve("smtp.user"),
+		a.serve("smtp.password"), a.serve("smtp.from")}
 }
 
 func (p *postinoSMTP) manda(a, oggetto, testo string) error {

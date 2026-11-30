@@ -2,8 +2,8 @@ package main
 
 // Dove sta l'Originale (ADR 0021, #139): il YAML della Foto ha una voce per ogni copia, con lo
 // store, il percorso relativo e lo sha256 di quel file. Si legge dall'alto. Gli store sono un
-// elenco chiuso (#186): coppermine, sorgente, con la radice di albums/ in GERBILLO_STORE_COPPERMINE;
-// gerbillo, la cartella locale in GERBILLO_STORE_GERBILLO; s3 e b2, remoti (remoti.go).
+// elenco chiuso (#186): coppermine, sorgente, con la radice di albums/ in stores.coppermine;
+// gerbillo, la cartella originals/ di GERBILLO_DATA; s3 e b2, remoti (remoti.go).
 
 import (
 	"crypto/sha256"
@@ -58,14 +58,15 @@ type storeOriginali struct {
 	problemi []string
 }
 
-func storeDaAmbiente() storeOriginali {
+func storeDaConfig() storeOriginali {
 	s := storeOriginali{radici: map[string]string{}}
-	for nome, v := range map[string]string{storeCoppermine: "GERBILLO_STORE_COPPERMINE", storeGerbillo: "GERBILLO_STORE_GERBILLO"} {
-		if x := os.Getenv(v); x != "" {
-			s.radici[nome] = x
-		}
+	if x := cfg["stores.coppermine"]; x != "" {
+		s.radici[storeCoppermine] = x
 	}
-	s.remoti, s.problemi = remotiDaAmbiente()
+	if x := dentroDati("originals"); x != "" {
+		s.radici[storeGerbillo] = x
+	}
+	s.remoti, s.problemi = remotiDaConfig()
 	return s
 }
 

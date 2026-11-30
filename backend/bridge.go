@@ -27,7 +27,7 @@ const (
 type bridgeForum struct {
 	url    string       // il controller, su 127.0.0.1
 	login  string       // la pagina di accesso del forum, per chi arriva da ospite
-	cookie string       // cookie_name di phpBB (GERBILLO_FORUM_COOKIE): la sessione è <cookie>_sid
+	cookie string       // cookie_name di phpBB (forum_cookie): la sessione è <cookie>_sid
 	gruppi gruppiUtenti // groups.yaml: i group_id di phpBB diventano Gruppi di Gerbillo (ADR 0022)
 	client *http.Client
 

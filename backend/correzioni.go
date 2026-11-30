@@ -2,7 +2,7 @@ package main
 
 // Correzioni in coda (#45, ADR 0016): chi ha una sessione propone valori nuovi per i campi di una
 // Foto pubblicata. Moderatori su tutte le Foto e upload_unmoderated sulle proprie salvano subito;
-// gli altri passano dalla coda. Una Correzione è un YAML in GERBILLO_STATE/correzioni/, fuori dal
+// gli altri passano dalla coda. Una Correzione è un YAML in state/correzioni/, fuori dal
 // Repository dei contenuti: solo l'approvazione ci finisce, con un commit che ha per autore chi
 // propone, per committer il Moderatore e l'id della Correzione in un trailer.
 
@@ -52,7 +52,7 @@ type correzione struct {
 }
 
 type archivioCorrezioni struct {
-	dir string // GERBILLO_STATE/correzioni
+	dir string // state/correzioni
 	mu  sync.Mutex
 }
 

@@ -1,7 +1,7 @@
 package main
 
 // La Foto nella scheda del Backend (#55). La scheda è la stessa tra anteprima e definitivo:
-// usa mini(), schermo() e originale() del build, che con GERBILLO_ALBUMS_URL restituiscono i file di
+// usa mini(), schermo() e originale() del build, che con albums_url restituiscono i file di
 // Coppermine e altrimenti le Varianti WebP (l'Originale su S3 non è pubblico). Dimensioni
 // e peso si leggono dal file vero, con una richiesta HTTP parziale, e si ricordano.
 

@@ -1,7 +1,7 @@
 package main
 
 // Permessi e Gruppi (ADR 0022, #140). I Permessi sono fissi nel codice, e le pagine controllano
-// solo quelli. I Gruppi sono dati: stanno in groups.yaml, nella cartella GERBILLO_USERS, con la
+// solo quelli. I Gruppi sono dati: stanno in config/groups.yaml (ADR 0028), con la
 // corrispondenza dai group_id di phpBB (per id, perché un gruppo del forum si può rinominare) e
 // il Gruppo di default per i fornitori senza gruppi propri. Un file sbagliato ferma l'avvio;
 // gerbillo verifica-gruppi applica gli stessi controlli prima del deploy.
@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -52,13 +51,13 @@ func leggiGruppi(p string) (gruppiUtenti, error) {
 	return g, nil
 }
 
-// gruppiDaAmbiente legge groups.yaml dalla cartella GERBILLO_USERS.
-func gruppiDaAmbiente(a *ambiente) (gruppiUtenti, error) {
-	dir := a.serve("GERBILLO_USERS")
-	if dir == "" {
+// gruppiDaConfig legge config/groups.yaml (ADR 0028).
+func gruppiDaConfig(a *configurazione) (gruppiUtenti, error) {
+	p := a.dentro("config/groups.yaml")
+	if p == "" {
 		return nil, nil // lo nomina a.errore()
 	}
-	return leggiGruppi(filepath.Join(dir, "groups.yaml"))
+	return leggiGruppi(p)
 }
 
 func (g gruppiUtenti) controlla() []string {

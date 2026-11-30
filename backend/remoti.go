@@ -1,7 +1,7 @@
 package main
 
 // Store remoti degli Originali (ADR 0015, 0021, #186): s3 e b2, entrambi con API compatibile S3.
-// L'elenco è chiuso nel codice; l'ambiente dice solo dove stanno, con cinque variabili per store.
+// L'elenco è chiuso nel codice; la configurazione dice solo dove stanno, con cinque chiavi per store.
 // Uno store non configurato, o configurato a metà, non ferma il Backend: lo segnala la coda.
 
 import (
@@ -11,7 +11,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -27,8 +26,9 @@ const (
 // storiRemoti sono gli store remoti gestiti, nell'ordine in cui si aggiungono le voci.
 var storiRemoti = []string{storeS3, storeB2}
 
-// variabiliRemoto sono i suffissi di GERBILLO_STORE_<NOME>_.
-var variabiliRemoto = []string{"ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY", "SECRET_KEY"}
+// variabiliRemoto sono le chiavi di stores.<nome>.: le prime tre in gerbillo.yaml, le chiavi
+// di accesso in secrets.yaml.
+var variabiliRemoto = []string{"endpoint", "bucket", "region", "access_key", "secret_key"}
 
 // tempoRemoto è il massimo per una lettura o una scrittura: un Originale pesa al più decine di MB.
 const tempoRemoto = 5 * time.Minute
@@ -39,17 +39,17 @@ type storeRemoto struct {
 	client *minio.Client
 }
 
-// remotiDaAmbiente legge gli store remoti. Uno senza nessuna variabile o con qualcuna mancante
+// remotiDaConfig legge gli store remoti. Uno senza nessuna variabile o con qualcuna mancante
 // resta fuori, e problemi lo spiega.
-func remotiDaAmbiente() (map[string]*storeRemoto, []string) {
+func remotiDaConfig() (map[string]*storeRemoto, []string) {
 	remoti := map[string]*storeRemoto{}
 	var problemi []string
 	for _, nome := range storiRemoti {
 		v := map[string]string{}
 		var mancanti []string
 		for _, s := range variabiliRemoto {
-			k := "GERBILLO_STORE_" + strings.ToUpper(nome) + "_" + s
-			if v[s] = os.Getenv(k); v[s] == "" {
+			k := "stores." + nome + "." + s
+			if v[s] = cfg[k]; v[s] == "" {
 				mancanti = append(mancanti, k)
 			}
 		}
@@ -61,7 +61,7 @@ func remotiDaAmbiente() (map[string]*storeRemoto, []string) {
 			problemi = append(problemi, fmt.Sprintf("Store %s configurato a metà: mancano %s", nome, strings.Join(mancanti, ", ")))
 			continue
 		}
-		r, err := nuovoRemoto(nome, v["ENDPOINT"], v["BUCKET"], v["REGION"], v["ACCESS_KEY"], v["SECRET_KEY"])
+		r, err := nuovoRemoto(nome, v["endpoint"], v["bucket"], v["region"], v["access_key"], v["secret_key"])
 		if err != nil {
 			problemi = append(problemi, fmt.Sprintf("Store %s: %v", nome, err))
 			continue

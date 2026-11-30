@@ -15,7 +15,6 @@ import (
 	"flag"
 	"fmt"
 	"html/template"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -64,47 +63,42 @@ type opzioniBuild struct {
 	pubblico string // URL assoluto della Gallery, per la Copia per il forum
 	sito     string // URL del Sito principale
 	striscia string // branch e commit dell'anteprima, in fondo al footer
-	// confronta: una Gallery già generata. Il build scrive solo i file diversi da quelli lì:
-	// nell'anteprima il /tmp del container non contiene la Gallery intera (#43).
-	confronta string
 }
 
-// opzioniDaAmbiente legge le opzioni del build. Le usa anche il Backend, per mostrare nella
+// opzioniDaConfig legge le opzioni del build. Le usa anche il Backend, per mostrare nella
 // scheda le stesse immagini della Gallery (#55). I default sono quelli della produzione.
-func opzioniDaAmbiente() opzioniBuild {
+func opzioniDaConfig() opzioniBuild {
 	return opzioniBuild{
-		base:     envOr("GERBILLO_BASE", "/gallery/"),
-		media:    os.Getenv("GERBILLO_ALBUMS_URL"), // anteprima: albums/ di Coppermine al posto delle Varianti
-		pubblico: envOr("GERBILLO_PUBLIC_URL", "https://progettodighe.it/gallery/"),
-		sito:     envOr("GERBILLO_SITE_URL", "https://progettodighe.it/"),
-		striscia: os.Getenv("GERBILLO_BANNER"),
+		base:     confOr("base", "/gallery/"),
+		media:    cfg["albums_url"], // anteprima: albums/ di Coppermine al posto delle Varianti
+		pubblico: confOr("public_url", "https://progettodighe.it/gallery/"),
+		sito:     confOr("site_url", "https://progettodighe.it/"),
+		// {version} è branch e commit del binario: su dev il Backend rifà la stessa striscia della CI.
+		striscia: strings.ReplaceAll(cfg["banner"], "{version}", branch+" @ "+commit[:min(7, len(commit))]),
 	}
 }
 
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza GERBILLO_INDEX né link al sito")
-	confronta := fs.String("confronta", "", "Gallery già generata: scrive solo i file diversi (anteprima)")
+	senzaIndice := fs.Bool("senza-indice", false, "solo le Entità di entita/, senza cache/indice.json né link al sito")
 	redazione := fs.String("redazione", "", "file in cui scrivere l'indice della redazione per il Backend (#49)")
 	fs.Parse(args)
-	var a ambiente
-	contenuti, dist := a.serve("GERBILLO_CONTENTS"), a.serve("GERBILLO_DIST")
-	indice := ""
-	if !*senzaIndice {
-		indice = a.serve("GERBILLO_INDEX")
-	}
+	var a configurazione
+	contenuti, dist, indice := a.dentro("contents"), a.dentro("dist"), a.dentro("cache/indice.json")
 	if err := a.errore(); err != nil {
 		return err
 	}
-	// Il flag esplicito: un GERBILLO_INDEX dimenticato toglierebbe in silenzio le Entità del sito.
-	if *senzaIndice && os.Getenv("GERBILLO_INDEX") != "" {
-		return errors.New("uno solo fra GERBILLO_INDEX e -senza-indice")
+	// Il flag esplicito: un indice che manca toglierebbe in silenzio le Entità del sito.
+	switch {
+	case *senzaIndice && esiste(indice):
+		return errors.New("uno solo fra cache/indice.json e -senza-indice")
+	case *senzaIndice:
+		indice = ""
+	case !esiste(indice):
+		return fmt.Errorf("manca %s (gerbillo indice-entita), o -senza-indice", indice)
 	}
-	o := opzioniDaAmbiente()
-	o.confronta = *confronta
-	cb := configBuild{contenuti: contenuti, dist: dist, indice: indice,
-		arricchimento: os.Getenv("GERBILLO_ENRICHMENT"), redazione: *redazione, o: o}
-	if p := os.Getenv("GERBILLO_VOCABULARY"); p != "" {
+	cb := configBuild{contenuti: contenuti, dist: dist, indice: indice, redazione: *redazione, o: opzioniDaConfig()}
+	if p := a.dentro("config/vocabulary.yaml"); esiste(p) {
 		voc, err := leggiVocabolario(p)
 		if err != nil {
 			return err
@@ -114,24 +108,24 @@ func build(args []string) error {
 	return eseguiBuild(cb)
 }
 
-// configBuild è quello che serve a un build: build lo legge dall'ambiente e dai flag.
+// configBuild è quello che serve a un build: build lo legge da GERBILLO_DATA e dai flag.
 type configBuild struct {
-	contenuti, dist, indice, arricchimento string
-	redazione                              string // facoltativo: dove scrivere l'indice della redazione
-	o                                      opzioniBuild
-	etichette                              map[string]string // delle Categorie, dal vocabolario (#73)
+	contenuti, dist, indice string
+	redazione               string // facoltativo: dove scrivere l'indice della redazione
+	o                       opzioniBuild
+	etichette               map[string]string // delle Categorie, dal vocabolario (#73)
 }
 
 func eseguiBuild(cb configBuild) error {
 	contenuti, dist, o := cb.contenuti, cb.dist, cb.o
 	inizio := time.Now()
-	cont, err := leggiContenuti(contenuti, cb.indice, nuovoLivello(contenuti, cb.arricchimento))
+	cont, err := leggiContenuti(contenuti, cb.indice, nuovoLivello(contenuti, ""))
 	if err != nil {
 		return err
 	}
 	nuova := strings.TrimSuffix(dist, "/") + ".nuova"
 	os.RemoveAll(nuova)
-	if err := os.MkdirAll(nuova, 0o755); err != nil { // con -confronta può restare vuota
+	if err := os.MkdirAll(nuova, 0o755); err != nil { // una Gallery senza Foto è vuota
 		return err
 	}
 	b := &builder{opzioniBuild: o, c: cont, dir: nuova, etichette: cb.etichette}
@@ -143,9 +137,6 @@ func eseguiBuild(cb configBuild) error {
 		if err := b.scriviIndiceRedazione(cb.redazione); err != nil {
 			return err
 		}
-	}
-	if err := b.scriviRimosse(); err != nil {
-		return err
 	}
 	vecchia := strings.TrimSuffix(dist, "/") + ".vecchia"
 	os.RemoveAll(vecchia)
@@ -166,23 +157,18 @@ func eseguiBuild(cb configBuild) error {
 	runtime.ReadMemStats(&m)
 	fmt.Printf("build: %d Foto, %d pagine in %s; memoria Go massima %d MiB\n",
 		len(cont.foto), b.scritte, time.Since(inizio).Round(time.Millisecond), m.Sys>>20)
-	if o.confronta != "" {
-		fmt.Printf("build: %d file diversi da %s\n", b.diversi, o.confronta)
-	}
 	return nil
 }
 
 type builder struct {
 	opzioniBuild
-	c        *contenuti
-	dir      string
-	scritte  int
-	diversi  int             // file scritti con -confronta
-	generati map[string]bool // con -confronta: tutti i file della Gallery nuova, anche quelli uguali
+	c       *contenuti
+	dir     string
+	scritte int
 	// per ogni Foto: l'elenco in cui sta (per precedente e successiva) e la sua posizione
 	contesto map[string]contestoFoto
 	mappe    map[string]int // map_ids → Entità che la hanno (stessaMappa)
-	// etichette delle Categorie dal vocabolario (GERBILLO_VOCABULARY), per i titoli della
+	// etichette delle Categorie dal vocabolario (config/vocabulary.yaml), per i titoli della
 	// Vista per Categoria (#73); senza, il valore.
 	etichette map[string]string
 }
@@ -290,18 +276,8 @@ func (b *builder) scrivi(modello string, p paginaSito, parti ...string) error {
 	return b.scriviFile(filepath.Join(append(parti, "index.html")...), out.Bytes())
 }
 
-// scriviFile scrive rel nella Gallery nuova; con -confronta solo se è diverso.
+// scriviFile scrive rel nella Gallery nuova.
 func (b *builder) scriviFile(rel string, d []byte) error {
-	if b.confronta != "" {
-		if b.generati == nil {
-			b.generati = map[string]bool{}
-		}
-		b.generati[filepath.ToSlash(rel)] = true
-		if v, err := os.ReadFile(filepath.Join(b.confronta, rel)); err == nil && bytes.Equal(v, d) {
-			return nil
-		}
-		b.diversi++
-	}
 	p := filepath.Join(b.dir, rel)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
@@ -333,7 +309,7 @@ func (b *builder) schermo(f *fotoPubblicata) string {
 	return b.base + "f/" + f.Pid + "/schermo.webp"
 }
 
-// originale è l'URL dell'Originale: con GERBILLO_ALBUMS_URL il file di Coppermine, dalla voce
+// originale è l'URL dell'Originale: con albums_url il file di Coppermine, dalla voce
 // coppermine di original. Dopo lo Switch l'Originale non è pubblico (ADR 0015, 0021): vuoto.
 func (b *builder) originale(f *fotoPubblicata) string {
 	if p := percorsoCoppermine(f.Original); b.media != "" && p != "" {
@@ -342,7 +318,7 @@ func (b *builder) originale(f *fotoPubblicata) string {
 	return ""
 }
 
-// documento è l'URL di una Foto in PDF: con GERBILLO_ALBUMS_URL il file di Coppermine, altrimenti la
+// documento è l'URL di una Foto in PDF: con albums_url il file di Coppermine, altrimenti la
 // Variante documento, pubblica (#90).
 func (b *builder) documento(f *fotoPubblicata) string {
 	switch {
@@ -811,29 +787,4 @@ func chiaviOrdinate[K int | string, V any](m map[K]V) []K {
 	}
 	slices.Sort(k)
 	return k
-}
-
-// fileRimosse elenca, con -confronta, i file della Gallery confrontata che il build non ha più
-// generato: l'anteprima li sovrappone e non li serve più (#93).
-const fileRimosse = ".rimosse"
-
-func (b *builder) scriviRimosse() error {
-	if b.confronta == "" {
-		return nil
-	}
-	var rimosse []string
-	err := filepath.WalkDir(b.confronta, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(b.confronta, p)
-		if rel = filepath.ToSlash(rel); err == nil && !b.generati[rel] {
-			rimosse = append(rimosse, rel)
-		}
-		return err
-	})
-	if err != nil || len(rimosse) == 0 {
-		return err
-	}
-	return os.WriteFile(filepath.Join(b.dir, fileRimosse), []byte(strings.Join(rimosse, "\n")+"\n"), 0o644)
 }

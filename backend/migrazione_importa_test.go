@@ -78,11 +78,11 @@ func TestScrivi(t *testing.T) {
 	}
 }
 
-// #131: importa senza ambiente nomina contenuti, utenza MySQL e socket o indirizzo.
+// #131: importa senza configurazione nomina GERBILLO_DATA, utenza MySQL e socket o indirizzo.
 func TestImportaVariabiliMancanti(t *testing.T) {
-	svuota(t, "GERBILLO_CONTENTS", "GERBILLO_MYSQL_USER", "GERBILLO_MYSQL_PASSWORD", "GERBILLO_MYSQL_SOCKET", "GERBILLO_MYSQL_ADDR")
+	conConfig(t, "", nil)
 	err := importa(nil)
-	for _, n := range []string{"GERBILLO_CONTENTS", "GERBILLO_MYSQL_USER", "GERBILLO_MYSQL_PASSWORD", "GERBILLO_MYSQL_SOCKET o GERBILLO_MYSQL_ADDR"} {
+	for _, n := range []string{"GERBILLO_DATA", "mysql.user", "mysql.password", "mysql.socket o mysql.addr", "stores.coppermine o -impronte"} {
 		if err == nil || !strings.Contains(err.Error(), n) {
 			t.Errorf("errore %v senza %s", err, n)
 		}

@@ -142,24 +142,25 @@ func TestStoreRemotoScriveERilegge(t *testing.T) {
 	}
 }
 
-// Uno store senza variabili o con qualcuna mancante resta fuori, e il motivo nomina le variabili.
-func TestRemotiDaAmbiente(t *testing.T) {
+// Uno store senza chiavi o con qualcuna mancante resta fuori, e il motivo nomina le chiavi.
+func TestRemotiDaConfig(t *testing.T) {
+	kv := map[string]string{}
 	for _, s := range variabiliRemoto {
-		t.Setenv("GERBILLO_STORE_S3_"+s, "x")
-		t.Setenv("GERBILLO_STORE_B2_"+s, "")
+		kv["stores.s3."+s] = "x"
 	}
-	t.Setenv("GERBILLO_STORE_S3_ENDPOINT", "s3.eu-central-1.amazonaws.com")
-	t.Setenv("GERBILLO_STORE_S3_SECRET_KEY", "")
-	remoti, problemi := remotiDaAmbiente()
+	kv["stores.s3.endpoint"] = "s3.eu-central-1.amazonaws.com"
+	delete(kv, "stores.s3.secret_key")
+	conConfig(t, "", kv)
+	remoti, problemi := remotiDaConfig()
 	if len(remoti) != 0 {
 		t.Fatalf("remoti %v", remoti)
 	}
-	want := []string{"Store s3 configurato a metà: mancano GERBILLO_STORE_S3_SECRET_KEY", "Store b2 non configurato"}
+	want := []string{"Store s3 configurato a metà: mancano stores.s3.secret_key", "Store b2 non configurato"}
 	if strings.Join(problemi, "|") != strings.Join(want, "|") {
 		t.Fatalf("problemi %q", problemi)
 	}
-	t.Setenv("GERBILLO_STORE_S3_SECRET_KEY", "y")
-	if remoti, _ := remotiDaAmbiente(); remoti[storeS3] == nil {
+	cfg["stores.s3.secret_key"] = "y"
+	if remoti, _ := remotiDaConfig(); remoti[storeS3] == nil {
 		t.Fatal("s3 completo non configurato")
 	}
 }

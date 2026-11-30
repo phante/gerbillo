@@ -39,7 +39,7 @@ type paginaBackend struct {
 	Striscia string // branch e commit dell'anteprima
 	Utente   *utente
 	Corpo    any
-	Sito     string   // l'URL del Sito principale (GERBILLO_SITE_URL)
+	Sito     string   // l'URL del Sito principale (site_url)
 	Menu     []voce   // il menù del Sito, come nella Gallery pubblica (#178)
 	Avvisi   []string // solo per l'admin: gli store remoti che non vanno (#186)
 }
@@ -72,7 +72,7 @@ func mostraPagina(w http.ResponseWriter, r *http.Request, nome, titolo string, c
 
 // mostraPaginaCon è mostraPagina con un codice HTTP, per esempio 401 per chi deve entrare.
 func mostraPaginaCon(w http.ResponseWriter, r *http.Request, codice int, nome, titolo string, corpo any) {
-	sito := envOr("GERBILLO_SITE_URL", "https://progettodighe.it/")
+	sito := confOr("site_url", "https://progettodighe.it/")
 	// «../» dalla <base> /admin/ è la Gallery, anche dietro nginx con il prefisso.
 	p := paginaBackend{Titolo: titolo, R: radice(r), Striscia: striscia(), Utente: utenteDi(r), Corpo: corpo,
 		Sito: sito, Menu: vociMenu(sito, "../")}
@@ -163,7 +163,7 @@ func compresso(f string, d []byte) []byte {
 	return b.Bytes()
 }
 
-// rotteBackend registra le pagine del Backend. Senza redazione (manca il seme) ci sono
+// rotteBackend registra le pagine del Backend. Senza redazione (manca contents/) ci sono
 // solo la home e lo stato.
 func rotteBackend(mux *http.ServeMux, uc utenteCorrente, red *redazione) {
 	// Il browser rimanda i cookie di accesso anche dalle richieste di altri siti: CrossOriginProtection
