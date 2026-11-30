@@ -1,7 +1,7 @@
 package main
 
 // Il contorno delle Correzioni (#46, ADR 0016): antispam, «Le mie Correzioni», contatore della
-// coda, riepilogo Telegram giornaliero all'admin e chiusura delle Correzioni di un account
+// coda, avviso Telegram all'admin quando la coda è lunga e chiusura delle Correzioni di un account
 // cancellato.
 
 import (
@@ -17,6 +17,37 @@ import (
 )
 
 const maxCorrezioniAperte = 20
+
+// sogliaCoda è da quanti Suggerimenti aperti la coda è lunga. Una coda normale non avvisa:
+// i Moderatori la vedono nel Backend. Una lunga chiede attenzione subito (ADR 0023).
+// shortcut: costante, diventa una variabile d'ambiente se servirà cambiarla senza un deploy.
+const sogliaCoda = 20
+
+// controllaCoda avvisa su Telegram quando la coda arriva a sogliaCoda, una volta sola: si
+// riarma quando un Suggerimento nuovo trova la coda di nuovo sotto la soglia.
+func (r *redazione) controllaCoda() {
+	n := r.quanteInCoda()
+	if n < sogliaCoda {
+		r.codaLunga.Store(false)
+		return
+	}
+	if r.codaLunga.Swap(true) {
+		return
+	}
+	if _, err := telegram(fmt.Sprintf("⚠️ Gerbillo: la coda dei Suggerimenti è lunga, %d in attesa di un Moderatore.", n)); err != nil {
+		log.Printf("avviso della coda: %v", err)
+	}
+}
+
+// rigaCoda è la voce della coda nel messaggio di avvio, solo quando è lunga: così dopo un
+// riavvio non arriva un secondo messaggio.
+func (r *redazione) rigaCoda() []rigaAvvio {
+	if n := r.quanteInCoda(); n >= sogliaCoda {
+		r.codaLunga.Store(true)
+		return []rigaAvvio{{false, fmt.Sprintf("Coda dei Suggerimenti lunga: %d in attesa", n)}}
+	}
+	return nil
+}
 
 var reURL = regexp.MustCompile(`(?i)https?://|www\.`)
 
@@ -131,8 +162,7 @@ func (r *redazione) verificaAccount(forum func(id int) (bool, error), esterni fu
 	}
 }
 
-// ogniGiorno manda all'admin il riepilogo della coda, solo se non è vuota, e chiude le
-// Correzioni degli account cancellati.
+// ogniGiorno chiude le Correzioni degli account cancellati.
 func (r *redazione) ogniGiorno(my *configMySQL, m *accessoMail) {
 	for {
 		time.Sleep(24 * time.Hour)
@@ -160,10 +190,5 @@ func (r *redazione) ogniGiorno(my *configMySQL, m *accessoMail) {
 			}
 		}
 		r.verificaAccount(forum, esterni)
-		if n := r.quanteInCoda(); n > 0 {
-			if _, err := telegram(fmt.Sprintf("Gerbillo: %d Correzioni in coda.", n)); err != nil {
-				log.Printf("riepilogo delle Correzioni: %v", err)
-			}
-		}
 	}
 }

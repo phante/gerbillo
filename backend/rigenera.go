@@ -23,13 +23,13 @@ var (
 // 205 MiB, con un container da 384 MiB (#11).
 type rigeneratore struct {
 	store    storeOriginali
-	varianti string // GERBILLO_VARIANTS: la cartella servita come /gallery/f/
+	varianti string // media/: la cartella servita come /gallery/f/
 	lock     sync.Mutex
 	client   *http.Client
 }
 
 func nuovoRigeneratore(store storeOriginali, varianti string) *rigeneratore {
-	if varianti == "" || len(store) == 0 {
+	if varianti == "" || len(store.radici)+len(store.remoti) == 0 {
 		return nil // senza Varianti o senza store il pulsante non c'è
 	}
 	return &rigeneratore{store: store, varianti: varianti, client: &http.Client{Timeout: time.Minute}}

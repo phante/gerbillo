@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Ricalcola testdata/impronte.tsv: lo sha256 degli Originali delle Foto di testdata (#139).
 
-L'Importazione dell'anteprima e della CI lo usa come cache (GERBILLO_CHECKSUMS), per non
+L'Importazione dell'anteprima e della CI lo usa come cache (importa -impronte), per non
 scaricare da progettodighe.it migliaia di file a ogni build. Si rilancia solo quando cambia
-testdata/coppermine.sql.gz, dopo scripts/anteprima-gallery.sh (legge seme/importazione/foto/).
+testdata/coppermine.sql.gz, dopo scripts/anteprima-gallery.sh (legge prova/contents/importazione/foto/).
 Scarica i file uno per uno, 4 alla volta, senza salvarli.
 
 Uso: python3 -I scripts/impronte-testdata.py
@@ -18,7 +18,7 @@ import urllib.request
 BASE = "https://progettodighe.it/gallery/albums/"
 radice = pathlib.Path(__file__).resolve().parent.parent
 percorsi = set()
-for p in (radice / "seme" / "importazione" / "foto").glob("*.yaml"):
+for p in (radice / "prova" / "contents" / "importazione" / "foto").glob("*.yaml"):
     fp = fn = None
     for riga in p.read_text(encoding="utf-8").splitlines():
         s = riga.strip()

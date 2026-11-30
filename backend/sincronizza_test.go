@@ -114,18 +114,18 @@ func TestSincronizzaFileCambiato(t *testing.T) {
 }
 
 // Con il dump di testdata in un MySQL vero (la CI lo carica prima: GERBILLO_TEST_MYSQL_ADDR) e
-// l'Importazione di seme/: una Foto che manca ai contenuti torna come Foto nuova.
+// l'Importazione dei dati di prova (prova/, scripts/anteprima-gallery.sh): una Foto che manca ai contenuti torna come Foto nuova.
 func TestSincronizzaDump(t *testing.T) {
 	addr := os.Getenv("GERBILLO_TEST_MYSQL_ADDR")
 	if addr == "" {
 		t.Skip("senza GERBILLO_TEST_MYSQL_ADDR")
 	}
 	dir := t.TempDir()
-	if err := os.CopyFS(filepath.Join(dir, "importazione"), os.DirFS(filepath.Join("..", "seme", "importazione"))); err != nil {
+	if err := os.CopyFS(filepath.Join(dir, "importazione"), os.DirFS(filepath.Join("..", "prova", "contents", "importazione"))); err != nil {
 		t.Fatal(err)
 	}
 	os.MkdirAll(filepath.Join(dir, "arricchimento"), 0o755)
-	if err := registra(dir, ".", "contenuti dal seme", ""); err != nil {
+	if err := registra(dir, ".", "contenuti dai dati di prova", ""); err != nil {
 		t.Fatal(err)
 	}
 	const tolta = "10025"

@@ -26,16 +26,16 @@ func init() { comandi["importa"] = importa }
 
 func importa(args []string) error {
 	fs := flag.NewFlagSet("importa", flag.ExitOnError)
+	impronte := fs.String("impronte", "", "solo con i dati di test: impronte già calcolate (testdata/impronte.tsv, #139)")
 	fs.Parse(args)
-	// GERBILLO_INDEX (per il rapporto sulla Mappatura), GERBILLO_ENRICHMENT (anteprima:
-	// testdata/arricchimento) e GERBILLO_VOCABULARY (dati/vocabolario.yaml: rifiuta le categories
-	// che non conosce) sono facoltative.
-	var a ambiente
-	contenuti := a.serve("GERBILLO_CONTENTS")
+	// cache/indice.json (per il rapporto sulla Mappatura) e config/vocabulary.yaml (rifiuta le
+	// categories che non conosce) sono facoltativi.
+	var a configurazione
+	contenuti := a.dentro("contents")
 	my := leggiConfigMySQL(&a)
-	store, fileImpronte := storeDaAmbiente(), os.Getenv("GERBILLO_CHECKSUMS")
-	if store[storeCoppermine] == "" && fileImpronte == "" {
-		a.mancanti = append(a.mancanti, "GERBILLO_STORE_COPPERMINE o GERBILLO_CHECKSUMS")
+	store, fileImpronte := storeDaConfig(), *impronte
+	if store.radici[storeCoppermine] == "" && fileImpronte == "" {
+		a.mancanti = append(a.mancanti, "stores.coppermine o -impronte")
 	}
 	if err := a.errore(); err != nil {
 		return err
@@ -44,8 +44,14 @@ func importa(args []string) error {
 	if err != nil {
 		return err
 	}
-	indice, pVoc := os.Getenv("GERBILLO_INDEX"), os.Getenv("GERBILLO_VOCABULARY")
-	liv := nuovoLivello(contenuti, os.Getenv("GERBILLO_ENRICHMENT"))
+	indice, pVoc := dentroDati("cache/indice.json"), dentroDati("config/vocabulary.yaml")
+	if !esiste(indice) {
+		indice = ""
+	}
+	if !esiste(pVoc) {
+		pVoc = ""
+	}
+	liv := nuovoLivello(contenuti, "")
 	var manuali fileMappature
 	if err := liv.leggi("mappature.yaml", &manuali); err != nil {
 		return err

@@ -30,6 +30,11 @@
     <p class="nota">File: si leggono all'apertura.</p>
   </div>
   {{if $c.Rigenera}}{{template "varianti" (dict "Pid" $c.Pid)}}{{end}}
+  {{if $c.CopiaLocale}}<form class="mt2" method="post" action="originali">
+    <input type="hidden" name="pid" value="{{$c.Pid}}">
+    <button class="pulsante pulsante-secondario">Cancella copia locale</button>
+    <span class="nota">L'Originale ha ancora la copia sul server: <a class="link blue" href="originali">Originali</a>.</span>
+  </form>{{end}}
 </details>{{end}}
 {{template "modulo" .}}
 {{end}}

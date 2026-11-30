@@ -26,14 +26,14 @@ type aree struct {
 }
 
 type nominatim struct {
-	base   string // GERBILLO_NOMINATIM, di default il servizio pubblico
+	base   string // nominatim, di default il servizio pubblico
 	client *http.Client
 	mu     sync.Mutex
 	ultima time.Time
 }
 
-func nominatimDaAmbiente() *nominatim {
-	return &nominatim{base: strings.TrimSuffix(envOr("GERBILLO_NOMINATIM", "https://nominatim.openstreetmap.org"), "/"),
+func nominatimDaConfig() *nominatim {
+	return &nominatim{base: strings.TrimSuffix(confOr("nominatim", "https://nominatim.openstreetmap.org"), "/"),
 		client: &http.Client{Timeout: 10 * time.Second}}
 }
 

@@ -107,25 +107,17 @@ func leggiIndiceRedazione(p string) (*indiceRedazione, error) {
 	return idx, nil
 }
 
-// caricaIndice legge l'indice più recente: quello dei build del Backend, altrimenti quello
-// del seme. Senza nessuno dei due l'elenco è vuoto finché non finisce un build.
+// caricaIndice legge l'indice della redazione. Senza, l'elenco è vuoto finché non finisce un build.
 func (r *redazione) caricaIndice() error {
-	var ultimo error
-	for _, p := range []string{r.fileIndice, r.semeIndice} {
-		if p == "" {
-			continue
-		}
-		idx, err := leggiIndiceRedazione(p)
-		if err == nil {
-			r.elenco.Store(idx)
-			// Il vecchio indice e il JSON letto sono qualche decina di MiB: si rendono subito
-			// al sistema, perché il container ha 384 MiB (ADR 0011).
-			debug.FreeOSMemory()
-			return nil
-		}
-		ultimo = err
+	idx, err := leggiIndiceRedazione(r.fileIndice)
+	if err != nil {
+		return err
 	}
-	return ultimo
+	r.elenco.Store(idx)
+	// Il vecchio indice e il JSON letto sono qualche decina di MiB: si rendono subito
+	// al sistema, perché il container ha 384 MiB (ADR 0011).
+	debug.FreeOSMemory()
+	return nil
 }
 
 func (r *redazione) indiceCorrente() *indiceRedazione {
@@ -319,7 +311,8 @@ type corpoHome struct {
 	Totale     int
 	Admin      bool
 	Avvisi     []string
-	Correzioni int // il contatore della coda (#46)
+	Correzioni int  // il contatore della coda (#46)
+	Originali  bool // il link alla pagina degli Originali, per l'admin (#186)
 }
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }

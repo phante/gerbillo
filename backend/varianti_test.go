@@ -102,7 +102,7 @@ func TestCopiaDocumento(t *testing.T) {
 	}
 	f := fotoOriginale{pid: "2", formato: "pdf", original: []voceOriginale{{storeCoppermine, "a.pdf", impronta([]byte("%PDF-1.4"))}}}
 	for range 2 {
-		if err := copiaDocumento(nil, storeOriginali{storeCoppermine: orig}, dir, f, func(fotoOriginale, string) {}); err != nil {
+		if err := copiaDocumento(nil, storeOriginali{radici: map[string]string{storeCoppermine: orig}}, dir, f, func(fotoOriginale, string) {}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -136,7 +136,7 @@ func TestLeggiOriginaleDalleVoci(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "userpics", "1"), 0o755)
 	os.WriteFile(filepath.Join(dir, "userpics", "1", "a.jpg"), []byte("giusto"), 0o644)
-	s := storeOriginali{storeCoppermine: dir, "copia": dir}
+	s := storeOriginali{radici: map[string]string{storeCoppermine: dir, "copia": dir}}
 	f := fotoOriginale{pid: "1", original: []voceOriginale{
 		{"s3", "2005/06/1.jpg", "x"},
 		{storeCoppermine, "userpics/1/a.jpg", impronta([]byte("sbagliato"))},

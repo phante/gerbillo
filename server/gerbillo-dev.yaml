@@ -1,0 +1,20 @@
+# /var/lib/gerbillo/dev/config/gerbillo.yaml — 65532:65532 644. La configurazione dell'istanza dev
+# (ADR 0028), scritta da Ansible (progettodighe-server). I segreti stanno in secrets.yaml accanto,
+# 65532:65532 600: telegram.token e smtp.password (config.esempio/secrets.yaml).
+url: https://dev.progettodighe.it/gerbillo/
+# nginx di dev toglie /gerbillo/ prima del Backend, ma la Gallery la serve con il prefisso.
+base: /gerbillo/
+# Le Varianti non ci sono: immagini e Originali dagli albums/ pubblici di Coppermine.
+albums_url: https://progettodighe.it/gallery/albums/
+stores:
+  coppermine: https://progettodighe.it/gallery/albums/
+banner: "{version}"
+host_status: /stato/stato.json
+telegram:
+  chat_id: 21449581
+# Solo con la password nel vault, come oggi in /etc/gerbillo-dev.env.
+smtp:
+  host: ""
+  port: ""
+  user: ""
+  from: ""

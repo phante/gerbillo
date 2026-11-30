@@ -1,42 +1,55 @@
 #!/usr/bin/env bash
-# Genera in ./dist la Gallery pubblica dai dati di test, per l'anteprima (ADR 0011, 0012),
-# e in ./seme quello che serve al Backend dell'anteprima per modificare le Foto (#43):
-# l'Importazione, gli indici, il Livello di arricchimento e il vocabolario.
+# Genera in ./prova i dati di prova: un GERBILLO_DATA completo (ADR 0028), con il Repository dei
+# contenuti (Importazione dei dati di test e testdata/arricchimento), la Gallery pubblica in dist/,
+# gli indici in cache/, le copie locali degli Originali e config/groups.yaml e vocabulary.yaml.
+# Manca solo config/gerbillo.yaml (e secrets.yaml): lo scrive chi avvia l'istanza (e2e/avvia.sh,
+# il server per dev).
 # Richiede un MySQL con testdata/coppermine.sql.gz caricato e l'utente gerbillo_ro.
-# Le immagini puntano agli albums/ pubblici di Coppermine: le Varianti non ci sono ancora.
 #
-# Uso: scripts/anteprima-gallery.sh [host:porta MySQL] [testo della striscia]
+# Uso: scripts/anteprima-gallery.sh [host:porta MySQL] [striscia]
+# MEDIA è l'URL di albums/ da cui si leggono gli Originali e le immagini della Gallery (di default
+# quello pubblico di Coppermine); IMPRONTE il file delle impronte già calcolate (vuoto: si
+# calcolano scaricando i file, #139).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 indirizzo=${1:-}
 striscia=${2:-anteprima locale}
+media=${MEDIA:-https://progettodighe.it/gallery/albums/}
+impronte=${IMPRONTE-testdata/impronte.tsv}
 lavoro=$(mktemp -d)
 trap 'rm -rf "$lavoro"' EXIT
 
 (cd backend && CGO_ENABLED=0 go build -tags nodynamic,migrazione -o "$lavoro/gerbillo" .)
-# La configurazione è nell'ambiente (#131). Senza host:porta, il socket locale di MySQL.
-# Le impronte degli Originali vengono da testdata/impronte.tsv; solo quelle che mancano si
-# calcolano scaricando il file (#139, scripts/impronte-testdata.py).
-export GERBILLO_CONTENTS="$lavoro/contenuti" GERBILLO_INDEX="$lavoro/indice.json" GERBILLO_DIST=dist \
-  GERBILLO_MYSQL_USER=gerbillo_ro GERBILLO_MYSQL_PASSWORD=gerbillo \
-  GERBILLO_MYSQL_ADDR="$indirizzo" GERBILLO_MYSQL_SOCKET=/var/run/mysqld/mysqld.sock \
-  GERBILLO_VOCABULARY=dati/vocabolario.yaml \
-  GERBILLO_CHECKSUMS="${GERBILLO_CHECKSUMS-testdata/impronte.tsv}" \
-  GERBILLO_STORE_COPPERMINE="${GERBILLO_STORE_COPPERMINE:-https://progettodighe.it/gallery/albums/}" \
-  GERBILLO_ENRICHMENT=testdata/arricchimento
-# Nell'anteprima nginx serve la Gallery sotto /gerbillo/ e toglie il prefisso. Gli stessi valori
-# stanno nel Dockerfile, perché il Backend rifaccia lo stesso build dopo ogni modifica; gli e2e
-# passano GERBILLO_ALBUMS_URL del server finto (e2e/media-finto.mjs).
-export GERBILLO_BASE=/gerbillo/ GERBILLO_ALBUMS_URL="${GERBILLO_ALBUMS_URL:-https://progettodighe.it/gallery/albums/}" \
-  GERBILLO_BANNER="$striscia"
+d=$PWD/prova
+rm -rf "$d" && mkdir -p "$d/config" "$d/cache" "$d/contents"
+# Nell'anteprima nginx serve la Gallery sotto /gerbillo/ e toglie il prefisso.
+cat > "$d/config/gerbillo.yaml" <<FINE
+base: /gerbillo/
+albums_url: $media
+banner: "$striscia"
+stores:
+  coppermine: $media
+mysql:
+  user: gerbillo_ro
+  addr: "$indirizzo"
+  socket: /var/run/mysqld/mysqld.sock
+FINE
+(umask 077 && printf 'mysql:\n  password: gerbillo\n' > "$d/config/secrets.yaml")
+cp testdata/config/groups.yaml "$d/config/"
+cp dati/vocabolario.yaml "$d/config/vocabulary.yaml"
+# testdata/arricchimento/ è il Livello di arricchimento dei dati di test (#38, #39, #134); le
+# Entità della Gallery stanno fuori dal Livello (ADR 0018).
+cp -R testdata/arricchimento "$d/contents/arricchimento"
+mv "$d/contents/arricchimento/entita" "$d/contents/entita"
+# Le copie locali di prova degli Originali (#186).
+cp -R testdata/originals "$d/originals"
+
+export GERBILLO_DATA=$d
 g() { "$lavoro/gerbillo" "$@"; }
-g indice-entita -sito testdata/sito > "$lavoro/indice.json"
-# testdata/arricchimento/ fa da Livello di arricchimento dei dati di test (#38, #39, #134).
-g importa
-g build -redazione "$lavoro/redazione.json"
-# Il Backend rifà lo stesso build dopo ogni modifica: stessi dati.
-rm -rf seme && mkdir seme
-cp -R "$lavoro/contenuti/importazione" "$lavoro/indice.json" "$lavoro/redazione.json" seme/
-cp -R testdata/arricchimento seme/arricchimento
-cp dati/vocabolario.yaml seme/
-cp -R testdata/users seme/users
+g indice-entita -sito testdata/sito > "$d/cache/indice.json"
+g importa ${impronte:+-impronte "$impronte"}
+git -C "$d/contents" -c user.name=gerbillo -c user.email=gerbillo@localhost add entita arricchimento
+git -C "$d/contents" -c user.name=gerbillo -c user.email=gerbillo@localhost commit -qm "anteprima: Entità e Livello di arricchimento da testdata/arricchimento"
+g build -redazione "$d/cache/redazione.json"
+# La configurazione è di chi avvia l'istanza.
+rm "$d/config/gerbillo.yaml" "$d/config/secrets.yaml"

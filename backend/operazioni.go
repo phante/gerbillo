@@ -61,16 +61,16 @@ func (r *redazione) git(a ...string) (string, error) {
 }
 
 var (
-	reFileFoto   = regexp.MustCompile(`^arricchimento/foto/([0-9a-z]+)\.yaml$`)
+	reFileFoto   = regexp.MustCompile(`^(arricchimento|importazione)/foto/([0-9a-z]+)\.yaml$`)
 	reFileEntita = regexp.MustCompile(`^entita/([a-z0-9_-]+/[a-z0-9_-]+)\.yaml$`)
-	reTrailer    = regexp.MustCompile(`(?m)^(Operazione|Annulla): (\S+)$`)
+	reTrailer    = regexp.MustCompile(`(?m)^(Operazione|Annulla|Originali): (\S+)$`)
 	reCampiDopo  = regexp.MustCompile(`: ([a-z., ]+)$`)
 )
 
 // operazioni legge i commit del Backend, dal più recente.
 func (r *redazione) operazioni() ([]operazione, error) {
 	out, err := r.git("log", "-n", strconv.Itoa(maxOperazioni), "--author=@gerbillo.invalid",
-		"--format=%x1e%H%x00%an%x00%aI%x00%s%x00%b%x00", "--name-only", "--", "arricchimento", "entita")
+		"--format=%x1e%H%x00%an%x00%aI%x00%s%x00%b%x00", "--name-only", "--", "arricchimento", "entita", "importazione")
 	if err != nil {
 		return nil, err
 	}
@@ -96,20 +96,31 @@ func (r *redazione) operazioni() ([]operazione, error) {
 			case "Annulla":
 				o.Tipo, o.Annulla = "Annullamento", t[2]
 				annullate[t[2]] = o.Hash
+			case "Originali":
+				o.Tipo = "Copia locale cancellata"
 			}
 		}
+		copiaLocale := o.Tipo == "Copia locale cancellata"
+		altri := false // file fuori da importazione/: la Sincronizzazione tocca solo quella
 		for _, f := range strings.Fields(parti[5]) {
-			if m := reFileFoto.FindStringSubmatch(f); m != nil {
-				o.Pid = append(o.Pid, m[1])
+			if m := reFileFoto.FindStringSubmatch(f); m != nil && (m[1] == "arricchimento" || copiaLocale) {
+				o.Pid = append(o.Pid, m[2])
 			} else if m := reFileEntita.FindStringSubmatch(f); m != nil {
 				o.Entita = append(o.Entita, m[1])
 			}
+			altri = altri || !strings.HasPrefix(f, "importazione/")
+		}
+		// importazione/ è fra i percorsi solo per la copia locale cancellata (#186): un commit
+		// che tocca solo quella è della Sincronizzazione, non un'operazione.
+		if !altri && !copiaLocale {
+			continue
 		}
 		slices.SortFunc(o.Pid, cmpPid)
 		if len(o.Pid) == 0 && len(o.Entita) > 0 && o.Tipo == "Modifica" {
 			o.Tipo = "Entità"
 		}
-		o.annullabile = len(o.Pid)+len(o.Entita) > 0
+		// La copia locale cancellata non torna con un revert: il file non c'è più (#186).
+		o.annullabile = len(o.Pid)+len(o.Entita) > 0 && !copiaLocale
 		ops = append(ops, o)
 	}
 	for i := range ops {
@@ -133,8 +144,8 @@ func (r *redazione) cambiateDopo(op operazione) ([]string, error) {
 	}
 	var pid []string
 	for _, f := range strings.Fields(out) {
-		if m := reFileFoto.FindStringSubmatch(f); m != nil && !slices.Contains(pid, m[1]) {
-			pid = append(pid, m[1])
+		if m := reFileFoto.FindStringSubmatch(f); m != nil && !slices.Contains(pid, m[2]) {
+			pid = append(pid, m[2])
 		} else if m := reFileEntita.FindStringSubmatch(f); m != nil && !slices.Contains(pid, m[1]) {
 			pid = append(pid, m[1]) // uno Slug: la pagina lo mostra con il suo link
 		}

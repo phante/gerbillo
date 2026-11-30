@@ -1,8 +1,9 @@
 package main
 
 // Dove sta l'Originale (ADR 0021, #139): il YAML della Foto ha una voce per ogni copia, con lo
-// store, il percorso relativo e lo sha256 di quel file. Si legge dall'alto. Per ora c'è solo lo
-// store coppermine, sorgente, con la radice di albums/ in GERBILLO_STORE_COPPERMINE.
+// store, il percorso relativo e lo sha256 di quel file. Si legge dall'alto. Gli store sono un
+// elenco chiuso (#186): coppermine, sorgente, con la radice di albums/ in stores.coppermine;
+// gerbillo, la cartella originals/ di GERBILLO_DATA; s3 e b2, remoti (remoti.go).
 
 import (
 	"crypto/sha256"
@@ -25,7 +26,10 @@ type voceOriginale struct {
 	Sha256 string
 }
 
-const storeCoppermine = "coppermine"
+const (
+	storeCoppermine = "coppermine"
+	storeGerbillo   = "gerbillo"
+)
 
 // percorsoCoppermine è il percorso della voce coppermine, relativo ad albums/; "" se non c'è.
 func percorsoCoppermine(voci []voceOriginale) string {
@@ -45,20 +49,33 @@ func miniaturaCoppermine(p string) string {
 	return "thumb_" + p
 }
 
-// storeOriginali dà la radice di ogni store configurato: una cartella o un URL.
-type storeOriginali map[string]string
+// storeOriginali sono gli store configurati: radici dà la cartella o l'URL di coppermine e
+// gerbillo, remoti i client di s3 e b2. problemi spiega gli store remoti non configurati o
+// configurati a metà: non fermano niente, li segnala la coda delle copie (#186).
+type storeOriginali struct {
+	radici   map[string]string
+	remoti   map[string]*storeRemoto
+	problemi []string
+}
 
-func storeDaAmbiente() storeOriginali {
-	s := storeOriginali{}
-	if v := os.Getenv("GERBILLO_STORE_COPPERMINE"); v != "" {
-		s[storeCoppermine] = v
+func storeDaConfig() storeOriginali {
+	s := storeOriginali{radici: map[string]string{}}
+	if x := cfg["stores.coppermine"]; x != "" {
+		s.radici[storeCoppermine] = x
 	}
+	if x := dentroDati("originals"); x != "" {
+		s.radici[storeGerbillo] = x
+	}
+	s.remoti, s.problemi = remotiDaConfig()
 	return s
 }
 
 // leggi i byte del file di una voce. Uno store non configurato è un errore di quella voce.
 func (s storeOriginali) leggi(client *http.Client, v voceOriginale) ([]byte, error) {
-	base, ok := s[v.Store]
+	if r := s.remoti[v.Store]; r != nil {
+		return r.leggi(v.Path)
+	}
+	base, ok := s.radici[v.Store]
 	if !ok {
 		return nil, fmt.Errorf("store %q non configurato", v.Store)
 	}

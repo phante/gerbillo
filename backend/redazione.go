@@ -95,20 +95,21 @@ type redazione struct {
 
 	salvataggio sync.Mutex // un salvataggio alla volta
 
-	// Indice della redazione (#49): fileIndice lo riscrivono i build del Backend, semeIndice
-	// è quello del seme, finché non ne finisce uno.
-	fileIndice, semeIndice string
-	elenco                 atomic.Pointer[indiceRedazione]
+	// Indice della redazione (#49), in cache/: lo riscrivono i build del Backend.
+	fileIndice string
+	elenco     atomic.Pointer[indiceRedazione]
 
-	voc   *vocabolario // nil: le Categorie non si controllano (nessun vocabolario nel seme)
+	voc   *vocabolario // nil: le Categorie non si controllano (manca config/vocabulary.yaml)
 	cache cacheVoci    // voci note per i chip (#53)
 	opz   opzioniBuild // le opzioni del build, per le immagini nella scheda (#55)
 
 	rigenera *rigeneratore // nil: niente «Rigenera le Varianti» (#138)
+	copie    *copiatore    // nil: niente copie remote né pagina degli Originali (#186)
 
 	nominatim *nominatim // nil: le aree delle Entità non si propongono (#62)
 
-	correzioni *archivioCorrezioni // nil senza GERBILLO_STATE: niente Correzioni (#45)
+	correzioni *archivioCorrezioni // nil: niente Correzioni (#45)
+	codaLunga  atomic.Bool         // già avvisato che la coda supera sogliaCoda (ADR 0023)
 
 	mu              sync.Mutex
 	inCorso, ancora bool
@@ -515,6 +516,7 @@ type corpoFotoBackend struct {
 	Coda            *codaFoto // «Da sistemare» una alla volta (#128)
 	Azione          string    // dove manda il modulo: nella coda porta con sé filtro e visti
 	Rigenera        bool      // «Rigenera le Varianti»: c'è, e la Foto è pubblica (#138)
+	CopiaLocale     bool      // per l'admin: la Foto ha la copia locale, che si può cancellare (#186)
 	Impronta        string    // del file di arricchimento da cui parte il modulo (#86)
 	Pubblica, Build string
 	Errore, Salvato string
@@ -662,6 +664,9 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 			_, c.Rigenera, _ = st.foto(filepath.Join(r.contenuti, "importazione", fileFoto(pid)))
 		}
 	}
+	if r.copie != nil && utenteDi(req).Admin() {
+		c.CopiaLocale = slices.ContainsFunc(pub.Original, func(v voceOriginale) bool { return v.Store == storeGerbillo })
+	}
 	c.Build = r.statoBuild()
 	c.Testata = r.testataDi(pub)
 	if req.Method == http.MethodPost && daHtmx(req) {
@@ -741,7 +746,8 @@ func (r *redazione) admin(w http.ResponseWriter, req *http.Request) {
 	}
 	idx := r.indiceCorrente()
 	mostraPagina(w, req, "home", "Gerbillo", corpoHome{Build: r.statoBuild(), Aggiornato: aggiornatoAlle(idx),
-		Filtri: filtro{}.vociDaSistemare(idx), Totale: len(idx.Foto), Admin: utenteDi(req).Admin(), Avvisi: idx.Avvisi, Correzioni: r.quanteInCoda()})
+		Filtri: filtro{}.vociDaSistemare(idx), Totale: len(idx.Foto), Admin: utenteDi(req).Admin(), Avvisi: idx.Avvisi, Correzioni: r.quanteInCoda(),
+		Originali: r.copie != nil && utenteDi(req).Admin()})
 }
 
 // ricalcola rilancia il build completo, e con lui l'indice. Solo per l'admin.
@@ -758,64 +764,36 @@ func (r *redazione) ricalcola(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprint(w, `<span class="nota" role="status">Build richiesto: segui il widget in alto.</span>`)
 }
 
-// redazioneAnteprima prepara la modifica diretta nell'anteprima (ADR 0011). L'immagine ha in
-// seme/ l'Importazione dei dati di test, l'Indice delle Entità e testdata/arricchimento; le opzioni
-// del build vengono dall'ambiente, come nella CI (#131). All'avvio il Backend crea in /tmp un Repository dei
-// contenuti con il solo Livello di arricchimento (l'Importazione resta nell'immagine), e i
-// build scrivono in /tmp solo i file diversi dalla Gallery dell'immagine. Senza seme/
-// la modifica non c'è.
-func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*redazione, error) {
-	if !esiste(filepath.Join(seme, "indice.json")) {
+// nuovaRedazione prepara la modifica delle Foto sui dati dell'istanza (ADR 0028): il Repository
+// dei contenuti, l'Indice delle Entità in cache/ e la Gallery in dist/. Dev ha gli stessi file,
+// copiati dai dati di prova. Senza Repository dei contenuti la modifica non c'è.
+func nuovaRedazione() (*redazione, error) {
+	contenuti := dentroDati("contents")
+	if contenuti == "" || !esiste(filepath.Join(contenuti, ".git")) {
 		return nil, nil
-	}
-	if !esiste(filepath.Join(contenuti, ".git")) {
-		if err := os.MkdirAll(contenuti, 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.Symlink(filepath.Join(seme, "importazione"), filepath.Join(contenuti, "importazione")); err != nil {
-			return nil, err
-		}
-		if err := os.CopyFS(filepath.Join(contenuti, "arricchimento"), os.DirFS(filepath.Join(seme, "arricchimento"))); err != nil {
-			return nil, err
-		}
-		// Le Entità della Gallery stanno fuori dal Livello di arricchimento (ADR 0018).
-		if semeEntita := filepath.Join(contenuti, "arricchimento", "entita"); esiste(semeEntita) {
-			if err := os.Rename(semeEntita, filepath.Join(contenuti, "entita")); err != nil {
-				return nil, err
-			}
-			if err := registra(contenuti, "entita", "anteprima: Entità da testdata/arricchimento/entita", ""); err != nil {
-				return nil, err
-			}
-		}
-		if err := registra(contenuti, "arricchimento", "anteprima: Livello di arricchimento da testdata/arricchimento", ""); err != nil {
-			return nil, err
-		}
 	}
 	// Un commit interrotto da un arresto brusco lascia il lock, e ogni salvataggio dopo fallirebbe:
 	// all'avvio nessun git è in corso, quindi si toglie (#152).
 	if err := os.Remove(filepath.Join(contenuti, ".git", "index.lock")); err == nil {
 		log.Print("Repository dei contenuti: tolto .git/index.lock lasciato da un arresto brusco")
 	}
-	opz := opzioniDaAmbiente()
-	// Il build del Backend eredita l'ambiente, con i percorsi del Repository dei contenuti di
-	// /tmp e della Gallery delle modifiche al posto di quelli dell'immagine.
-	args := []string{"build", "-confronta", dist, "-redazione", indiceRed}
-	env := append(os.Environ(), "GERBILLO_CONTENTS="+contenuti, "GERBILLO_INDEX="+filepath.Join(seme, "indice.json"),
-		"GERBILLO_DIST="+modifiche, "GERBILLO_ENRICHMENT=")
+	// Il build del Backend è lo stesso comando, con la stessa GERBILLO_DATA.
+	indiceRed := dentroDati("cache/redazione.json")
+	args := []string{"build", "-redazione", indiceRed}
 	eseguibile, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
-		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
-		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTS")), nominatim: nominatimDaAmbiente()}
-	if s := os.Getenv("GERBILLO_STATE"); s != "" {
-		r.correzioni = &archivioCorrezioni{dir: filepath.Join(s, "correzioni")}
-	}
+	store := storeDaConfig()
+	r := &redazione{contenuti: contenuti, indice: dentroDati("cache/indice.json"),
+		fileIndice: indiceRed, opz: opzioniDaConfig(),
+		rigenera: nuovoRigeneratore(store, dentroDati("media")), nominatim: nominatimDaConfig(),
+		correzioni: &archivioCorrezioni{dir: dentroDati("state/correzioni")}}
+	r.copie = nuovoCopiatore(r, store, dentroDati("cache"))
 	if err := r.caricaIndice(); err != nil {
 		log.Printf("indice della redazione: %v", err)
 	}
-	if voc, err := leggiVocabolario(filepath.Join(seme, "vocabolario.yaml")); err != nil {
+	if voc, err := leggiVocabolario(dentroDati("config/vocabulary.yaml")); err != nil {
 		log.Printf("vocabolario: %v; le Categorie non si controllano", err)
 	} else {
 		r.usaVocabolario(voc)
@@ -827,7 +805,6 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	}
 	r.build = func() error {
 		cmd := exec.Command(eseguibile, args...)
-		cmd.Env = env
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 		return cmd.Run()
 	}

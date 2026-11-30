@@ -1,6 +1,6 @@
 # Correzioni degli utenti con coda di moderazione
 
-Deciso il 24/10/2026, nel grilling di #5. Dal 28/11/2026 chi salta la coda lo dicono i Permessi dei Gruppi (ADR 0022): le regole qui sotto sono quelle di partenza di `groups.yaml`. Arriva con lo Switch: prima non ci sono Contributori, e le Foto le corregge solo un Moderatore.
+Deciso il 24/10/2026, nel grilling di #5. Dal 28/11/2026 chi salta la coda lo dicono i Permessi dei Gruppi (ADR 0022): le regole qui sotto sono quelle di partenza di `groups.yaml`. Dal 29/11/2026 propone chiunque abbia un Account (ADR 0024), non solo chi ha una sessione del forum; e un account cancellato sul forum non chiude più le sue Correzioni aperte, perché l'Account Gerbillo resta (#195). Arriva con lo Switch: prima non ci sono Contributori, e le Foto le corregge solo un Moderatore.
 
 Chiunque abbia una sessione del forum può proporre una Correzione a una Foto pubblicata, dal link "Segnala una correzione" della pagina della Foto. Il link apre nel Backend un modulo con il pid già compilato. La Correzione è strutturata: valori nuovi per i campi, con una nota facoltativa. Il Moderatore la approva o la rifiuta con un clic, senza riscrivere a mano ciò che l'utente ha già detto.
 
@@ -12,7 +12,7 @@ Chiunque abbia una sessione del forum può proporre una Correzione a una Foto pu
 - **Antispam.** Al massimo circa 20 Correzioni aperte per utente. Un'etichetta in coda sulle Correzioni che aggiungono un URL. Per il Moderatore, l'azione "rifiuta tutte le aperte di questo utente". Nessun filtro blocca l'invio.
 - **Riscontro.** Una pagina "Le mie Correzioni" nel Backend, con stato e motivo del rifiuto. Niente messaggi privati sul forum.
 - **Storia.** L'approvazione è un commit nel Repository dei contenuti: autore chi ha proposto, committer il Moderatore, e l'id della Correzione in un trailer.
-- **Avvisi.** Per i Moderatori un contatore nel Backend. Per l'admin un riepilogo Telegram una volta al giorno, solo se la coda non è vuota.
+- **Avvisi.** Per i Moderatori un contatore nel Backend. Per l'admin un Telegram solo quando la coda diventa lunga (20 aperte): una coda normale si smaltisce senza avvisi (ADR 0023, che sostituisce il riepilogo giornaliero deciso qui).
 
 ## Considered Options
 

@@ -1,6 +1,6 @@
 # Utenti di Gerbillo: fornitori di identità e permessi
 
-Deciso il 28/11/2026, nel grilling di #41. Estende ADR 0008, che resta valido per gli utenti del forum, e cambia come ADR 0016 decide chi salta la coda.
+Deciso il 28/11/2026, nel grilling di #41. Superato in parte da ADR 0024 (29/11/2026): identità, ruoli degli esterni, durata delle sessioni (24 ore) e nome, che ora cambia solo un admin. Restano validi i Permessi, i Gruppi, il link via mail e la cancellazione con il `mailto:`. `groups.yaml` passa in `config/` con #193. Estende ADR 0008, che resta valido per gli utenti del forum, e cambia come ADR 0016 decide chi salta la coda.
 
 Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante. Chi carica quindi non deve per forza avere un account del forum. L'identità e i permessi però finiscono nei YAML delle Foto e nel codice delle pagine: vanno fissati prima dell'Avvio, anche se il login degli esterni arriva dopo.
 
@@ -10,7 +10,7 @@ Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante.
 - **I fornitori di identità** riconoscono chi fa una richiesta e lo traducono in un Utente con i suoi Gruppi. Le pagine dipendono solo dall'interfaccia "utente corrente" (ADR 0008), mai dal fornitore.
 - **Forum**: la sessione phpBB tramite il bridge, ricontrollata ogni 15 minuti (ADR 0008). Il bridge restituisce anche i `group_id` e la `email` dell'utente.
 - **Link via mail**, per chi non ha un account del forum:
-  - l'utente scrive la sua mail e riceve un link, valido 15 minuti (`GERBILLO_LINK_MINUTES`) e usabile una volta sola; un link nuovo annulla quelli non ancora usati della stessa mail (#170);
+  - l'utente scrive la sua mail e riceve un link, valido 15 minuti (`mail.link_minutes`) e usabile una volta sola; un link nuovo annulla quelli non ancora usati della stessa mail (#170);
   - il link apre una pagina con un pulsante «Entra», e solo quel clic apre la sessione: Telegram e i filtri di posta aprono i link da soli per l'anteprima, e consumerebbero il link;
   - la sessione dura 5 giorni, configurabile, e sta nella cache dell'istanza, così sopravvive a un riavvio; se la cache si svuota, si rientra con un link nuovo;
   - al massimo 3 link all'ora per indirizzo e 10 per IP, configurabili, perché nessuno usi Gerbillo per mandare mail a raffica a un estraneo;
@@ -61,5 +61,5 @@ Gerbillo nasce anche per attirare persone che trovano il forum troppo limitante.
 ## Consequences
 
 - Prima dell'Avvio: id utente stringa, Permessi al posto dei nomi phpBB nel codice, bridge con `group_id` ed `email`. Dopo, quando serve: link via mail, anagrafica e sessioni lunghe.
-- Il Backend manda mail: l'SMTP è un servizio collegato, configurato nell'ambiente (`GERBILLO_SMTP_*`, #30). Gli avvisi via mail rimandati in ADR 0016 diventano possibili.
+- Il Backend manda mail: l'SMTP è un servizio collegato, configurato in `config/` (`smtp.*`, #30, ADR 0028). Gli avvisi via mail rimandati in ADR 0016 diventano possibili.
 - Il file `groups.yaml` è configurazione di sicurezza: un errore dà o toglie permessi. Un Gruppo con un Permesso sconosciuto, o un `group_id` mappato due volte, ferma il Backend all'avvio. Per non arrivarci, `gerbillo verifica-gruppi <file>` applica gli stessi controlli dell'avvio, con la stessa funzione, ed esce con un codice diverso da zero se il file è sbagliato: una procedura di deploy lo lancia prima di sostituire il file.

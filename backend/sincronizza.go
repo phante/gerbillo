@@ -1,7 +1,7 @@
 package main
 
 // Sincronizzazione delle Foto nuove da Coppermine (#133, ADR 0004, ADR 0021). Dall'Avvio allo
-// Switch Coppermine resta un caricamento alternativo: il Backend, ogni GERBILLO_SYNC_EVERY
+// Switch Coppermine resta un caricamento alternativo: il Backend, ogni sync_every
 // (24h), confronta i pid di Coppermine con i contenuti. Gerbillo è la fonte: dei pid già presenti
 // conta solo il file. I segni vanno in arricchimento come tag interni, e ogni giro con un
 // cambiamento è un commit solo, seguito dal build con la coda del Backend.
@@ -78,33 +78,31 @@ type sincronizzazione struct {
 	fonte    fonteCoppermine
 	impronta func(percorso string) (string, error)
 	// segnalati sono i segni già dati, tag → pid: un Moderatore che toglie il tag ha deciso,
-	// e il giro dopo non lo rimette. Stanno nella cache (GERBILLO_CACHE): se si svuota, un segno
+	// e il giro dopo non lo rimette. Stanno in cache/: se si svuota, un segno
 	// torna una volta.
 	segnalati map[string]map[string]bool
 	cache     string
 }
 
-// sincronizzazioneDaAmbiente è nil senza GERBILLO_MYSQL_USER: sul dev non c'è Coppermine.
-func sincronizzazioneDaAmbiente(a *ambiente, red *redazione) (*sincronizzazione, time.Duration) {
-	if os.Getenv("GERBILLO_MYSQL_USER") == "" || red == nil {
+// sincronizzazioneDaConfig è nil senza mysql.user: sul dev non c'è Coppermine.
+func sincronizzazioneDaConfig(a *configurazione, red *redazione) (*sincronizzazione, time.Duration) {
+	if cfg["mysql.user"] == "" || red == nil {
 		return nil, 0
 	}
-	ogni, err := time.ParseDuration(envOr("GERBILLO_SYNC_EVERY", "24h"))
+	ogni, err := time.ParseDuration(confOr("sync_every", "24h"))
 	if err != nil || ogni <= 0 {
-		a.mancanti = append(a.mancanti, "GERBILLO_SYNC_EVERY (una durata come 24h)")
+		a.mancanti = append(a.mancanti, "sync_every (una durata come 24h)")
 	}
-	store := storeDaAmbiente()
-	if store[storeCoppermine] == "" {
-		a.serve("GERBILLO_STORE_COPPERMINE")
+	store := storeDaConfig()
+	if store.radici[storeCoppermine] == "" {
+		a.serve("stores.coppermine")
 	}
 	impronta, err := nuovaImpronta(store, "")
 	if err != nil {
 		a.mancanti = append(a.mancanti, err.Error())
 	}
 	s := &sincronizzazione{red: red, fonte: fonteMySQL{leggiConfigMySQL(a)}, impronta: impronta}
-	if c := os.Getenv("GERBILLO_CACHE"); c != "" {
-		s.cache = filepath.Join(c, "sincronizzazione.json")
-	}
+	s.cache = dentroDati("cache/sincronizzazione.json")
 	return s.carica(), ogni
 }
 

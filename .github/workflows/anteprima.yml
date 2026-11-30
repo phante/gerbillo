@@ -43,10 +43,8 @@ jobs:
           mysql -h 127.0.0.1 -u root -e "CREATE USER 'gerbillo_ro'@'%' IDENTIFIED BY 'gerbillo';
             GRANT SELECT ON progettodighe_it_gallery.* TO 'gerbillo_ro'@'%';
             GRANT SELECT ON progettodighe_it_forum.* TO 'gerbillo_ro'@'%';"
-          striscia="$BRANCH @ ${GITHUB_SHA::7}"
-          scripts/anteprima-gallery.sh 127.0.0.1:3306 "$striscia"
-          # La stessa striscia nell'immagine, perché il Backend rifaccia lo stesso build (#131).
-          printf 'STRISCIA<<FINE\n%s\nFINE\n' "$striscia" >> "$GITHUB_ENV"
+          # La stessa striscia del Backend di dev, che ha banner: "{version}" (ADR 0028).
+          scripts/anteprima-gallery.sh 127.0.0.1:3306 "$BRANCH @ ${GITHUB_SHA::7}"
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
@@ -54,13 +52,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: . # la cartella di lavoro, per includere dist/ generata qui sopra
+          context: . # la cartella di lavoro, per includere prova/ generata qui sopra
           push: true
           tags: ghcr.io/phante/gerbillo:dev
           build-args: |
             BRANCH=${{ github.ref_name }}
             COMMIT=${{ github.sha }}
-            STRISCIA=${{ env.STRISCIA }}
       # Solo sui fallimenti: a build riuscita avvisa già il container dell'anteprima,
       # che ripartendo con l'immagine nuova manda il link di accesso con branch e commit.
       - name: notifica
@@ -115,7 +112,7 @@ jobs:
         run: go test -race ./... && go test -race -tags migrazione ./...
       - name: test del bridge phpBB
         run: php ext/gerbillo/bridge/tests/utente_test.php
-      # Gli stessi dati dell'anteprima, in dist/ e seme/, per il Backend dei test.
+      # Gli stessi dati dell'anteprima, in prova/, per il Backend dei test.
       - name: gallery
         run: |
           gunzip -c testdata/coppermine.sql.gz | mysql -h 127.0.0.1 -u root
@@ -125,10 +122,9 @@ jobs:
           # Immagini e impronte dal server finto degli e2e, come il Backend di e2e/avvia.sh
           # (#131, #138): le Varianti rigenerate negli e2e leggono quei file.
           node e2e/media-finto.mjs & finto=$!
-          GERBILLO_ALBUMS_URL=http://127.0.0.1:8092/albums/ GERBILLO_STORE_COPPERMINE=http://127.0.0.1:8092/albums/ \
-            GERBILLO_CHECKSUMS= scripts/anteprima-gallery.sh 127.0.0.1:3306
+          MEDIA=http://127.0.0.1:8092/albums/ IMPRONTE= scripts/anteprima-gallery.sh 127.0.0.1:3306
           kill $finto
-      # La Sincronizzazione sul dump appena caricato e sull'Importazione di seme/ (#133).
+      # La Sincronizzazione sul dump appena caricato e sull'Importazione di prova/ (#133).
       - name: sincronizzazione sul dump
         working-directory: backend
         env:
