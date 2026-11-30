@@ -38,5 +38,7 @@ g build -redazione "$lavoro/redazione.json"
 rm -rf seme && mkdir seme
 cp -R "$lavoro/contenuti/importazione" "$lavoro/indice.json" "$lavoro/redazione.json" seme/
 cp -R testdata/arricchimento seme/arricchimento
+# Le copie locali di prova degli Originali (#186): il Backend le porta in GERBILLO_STORE_GERBILLO.
+cp -R testdata/originals seme/originals
 cp dati/vocabolario.yaml seme/
 cp -R testdata/users seme/users

@@ -111,6 +111,18 @@ func (g gruppiUtenti) diForum(groupIDs []int) []gruppoUtenti {
 	return out
 }
 
+// forumCon sono i group_id di phpBB dei Gruppi con il Permesso p.
+func (g gruppiUtenti) forumCon(p string) []int {
+	var out []int
+	for _, x := range g {
+		if slices.Contains(x.Permissions, p) {
+			out = append(out, x.ForumGroups...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // predefinito è il Gruppo dei fornitori senza gruppi propri, come il link via mail.
 func (g gruppiUtenti) predefinito() []gruppoUtenti {
 	i := slices.IndexFunc(g, func(x gruppoUtenti) bool { return x.Default })

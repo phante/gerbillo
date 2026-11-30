@@ -83,6 +83,7 @@ func leggiConfigServe() (configServe, error) {
 	}
 	if c.seme != "" {
 		c.contenuti, c.modifiche, c.redazione = a.serve("GERBILLO_CONTENTS"), a.serve("GERBILLO_DIST_EDITS"), a.serve("GERBILLO_EDITORIAL_INDEX")
+		a.serve("GERBILLO_STORE_GERBILLO") // dove il Backend scrive gli Originali; gli store remoti no (#186)
 	}
 	// Nell'anteprima i Gruppi di test vengono dal seme, in una cartella scrivibile per
 	// l'anagrafica degli esterni.
@@ -112,10 +113,12 @@ func serve() error {
 		return err
 	}
 	var uc utenteCorrente
+	var link string
 	if c.bridge != "" {
 		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
 	} else {
-		l := nuovoLinkAnteprima(c.url, c.gruppi)
+		var l *linkAnteprima
+		l, link = nuovoLinkAnteprima(c.url, c.gruppi)
 		// Senza bridge il forum non fa entrare, ma la pagina d'accesso si vede come in produzione.
 		l.forum = c.forumLogin
 		uc = l
@@ -136,15 +139,32 @@ func serve() error {
 	} else if s != nil {
 		go s.gira(ogni)
 	}
-	// Ogni giorno: riepilogo della coda delle Correzioni all'admin, e account cancellati (#46).
+	var my *configMySQL
+	if os.Getenv("GERBILLO_MYSQL_USER") != "" {
+		var b ambiente
+		cm := leggiConfigMySQL(&b)
+		my = &cm
+	}
+	// Ogni giorno: le Correzioni degli account cancellati si chiudono (#46).
 	if red != nil && red.correzioni != nil {
-		var my *configMySQL
-		if os.Getenv("GERBILLO_MYSQL_USER") != "" {
-			var b ambiente
-			cm := leggiConfigMySQL(&b)
-			my = &cm
-		}
 		go red.ogniGiorno(my, c.mail)
+	}
+	// Un messaggio solo all'avvio (avvio.go). Prima del copiatore: gli store che non rispondono
+	// partono già come guasti, e il primo tentativo fallito non manda un altro messaggio.
+	var righe []rigaAvvio
+	if red != nil && red.copie != nil {
+		righe = red.copie.controlla()
+	}
+	if red != nil {
+		righe = append(righe, red.rigaCoda()...)
+	}
+	mandaAvvio(link, righe)
+	if red != nil && red.copie != nil {
+		if p := postinoDaAmbiente(&ambiente{}); p != nil {
+			red.copie.posta = postaAdmin(p, func() ([]string, error) { return mailAdmin(my, c.gruppi) })
+		}
+		avvisiAdmin = red.copie.avvisi
+		go red.copie.gira()
 	}
 	mux := http.NewServeMux()
 	// Nell'anteprima la Gallery pubblica generata in CI sta nell'immagine (ADR 0011, 0012);

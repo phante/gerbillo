@@ -12,7 +12,7 @@ Chiunque abbia una sessione del forum può proporre una Correzione a una Foto pu
 - **Antispam.** Al massimo circa 20 Correzioni aperte per utente. Un'etichetta in coda sulle Correzioni che aggiungono un URL. Per il Moderatore, l'azione "rifiuta tutte le aperte di questo utente". Nessun filtro blocca l'invio.
 - **Riscontro.** Una pagina "Le mie Correzioni" nel Backend, con stato e motivo del rifiuto. Niente messaggi privati sul forum.
 - **Storia.** L'approvazione è un commit nel Repository dei contenuti: autore chi ha proposto, committer il Moderatore, e l'id della Correzione in un trailer.
-- **Avvisi.** Per i Moderatori un contatore nel Backend. Per l'admin un riepilogo Telegram una volta al giorno, solo se la coda non è vuota.
+- **Avvisi.** Per i Moderatori un contatore nel Backend. Per l'admin un Telegram solo quando la coda diventa lunga (20 aperte): una coda normale si smaltisce senza avvisi (ADR 0023, che sostituisce il riepilogo giornaliero deciso qui).
 
 ## Considered Options
 

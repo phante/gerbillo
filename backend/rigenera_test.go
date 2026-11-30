@@ -19,7 +19,7 @@ func redazioneConVarianti(t *testing.T) (*redazione, string) {
 	voce := "original: [{store: coppermine, path: userpics/9/v.jpg, sha256: " + impronta(jpg) + "}]\n"
 	os.WriteFile(filepath.Join(r.contenuti, "importazione", "foto", "20.yaml"), []byte("pid: 20\nformato: immagine\n"+voce+"coppermine: {aid: 14}\n"), 0o644)
 	os.WriteFile(filepath.Join(r.contenuti, "importazione", "foto", "21.yaml"), []byte("pid: 21\nriservata: true\nformato: immagine\n"+voce+"coppermine: {aid: 42}\n"), 0o644)
-	r.rigenera = nuovoRigeneratore(storeOriginali{storeCoppermine: store}, dirVarianti)
+	r.rigenera = nuovoRigeneratore(storeOriginali{radici: map[string]string{storeCoppermine: store}}, dirVarianti)
 	return r, dirVarianti
 }
 

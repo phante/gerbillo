@@ -24,7 +24,7 @@ ENV GERBILLO_URL=https://dev.progettodighe.it/gerbillo/ \
     GERBILLO_CONTENTS=/tmp/contenuti GERBILLO_DIST_EDITS=/tmp/dist GERBILLO_EDITORIAL_INDEX=/tmp/redazione.json \
     GERBILLO_HOST_STATUS=/stato/stato.json GERBILLO_USERS=/tmp/users \
     GERBILLO_STORE_COPPERMINE=https://progettodighe.it/gallery/albums/ GERBILLO_VARIANTS=/tmp/varianti \
-    GERBILLO_CACHE=/tmp/cache GERBILLO_STATE=/tmp/state GERBILLO_VOCABULARY=/seme/vocabolario.yaml \
+    GERBILLO_CACHE=/tmp/cache GERBILLO_STATE=/tmp/state GERBILLO_STORE_GERBILLO=/tmp/originals GERBILLO_VOCABULARY=/seme/vocabolario.yaml \
     GERBILLO_BASE=/gerbillo/ GERBILLO_ALBUMS_URL=https://progettodighe.it/gallery/albums/ \
     GERBILLO_BANNER="${STRISCIA}"
 USER 65532:65532

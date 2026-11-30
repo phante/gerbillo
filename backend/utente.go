@@ -12,7 +12,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"html/template"
-	"log"
 	"net/http"
 	"os"
 	"slices"
@@ -162,9 +161,10 @@ type linkAnteprima struct {
 	forum  string // GERBILLO_FORUM_LOGIN, solo per mostrare il pulsante del forum
 }
 
-// nuovoLinkAnteprima genera il token e manda il link su Telegram. base è l'URL pubblico del
-// Backend senza admin/ (GERBILLO_URL), per esempio https://dev.progettodighe.it/gerbillo/.
-func nuovoLinkAnteprima(base string, g gruppiUtenti) *linkAnteprima {
+// nuovoLinkAnteprima genera il token e restituisce anche il link, che va nel messaggio di avvio
+// (avvio.go). base è l'URL pubblico del Backend senza admin/ (GERBILLO_URL), per esempio
+// https://dev.progettodighe.it/gerbillo/.
+func nuovoLinkAnteprima(base string, g gruppiUtenti) (*linkAnteprima, string) {
 	b := make([]byte, 24)
 	rand.Read(b) // crypto/rand: non restituisce errori (Go 1.24)
 	l := &linkAnteprima{token: base64.RawURLEncoding.EncodeToString(b), gruppi: g}
@@ -173,19 +173,7 @@ func nuovoLinkAnteprima(base string, g gruppiUtenti) *linkAnteprima {
 	if t := os.Getenv("GERBILLO_PREVIEW_TOKEN"); len(t) >= 32 {
 		l.token = t
 	}
-	link := base + "admin/accedi?t=" + l.token
-	msg := fmt.Sprintf("Gerbillo dev %s@%s\n<a href=\"%s\">Entra nel Backend</a>\nvale fino al prossimo riavvio",
-		template.HTMLEscapeString(branch), commit, template.HTMLEscapeString(link))
-	id, err := telegram(msg)
-	if err != nil {
-		// shortcut: senza Telegram (in locale e negli e2e) il link va nel log, che legge e2e/accesso.ts.
-		log.Printf("telegram: %v; accesso: %s", err, link)
-		return l
-	}
-	// Questa riga la legge gerbillo-dev-aggiorna.sh: al deploy cancella il messaggio del container
-	// vecchio, il cui link non vale più.
-	log.Printf("telegram message_id=%d", id)
-	return l
+	return l, base + "admin/accedi?t=" + l.token
 }
 
 // giusto confronta un token con quello dell'avvio, a tempo costante.

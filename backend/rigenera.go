@@ -29,7 +29,7 @@ type rigeneratore struct {
 }
 
 func nuovoRigeneratore(store storeOriginali, varianti string) *rigeneratore {
-	if varianti == "" || len(store) == 0 {
+	if varianti == "" || len(store.radici)+len(store.remoti) == 0 {
 		return nil // senza Varianti o senza store il pulsante non c'è
 	}
 	return &rigeneratore{store: store, varianti: varianti, client: &http.Client{Timeout: time.Minute}}

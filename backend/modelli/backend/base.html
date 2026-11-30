@@ -45,6 +45,8 @@
   <a class="link black-60 f6" href="esci">Esci</a>
 </div>{{end}}
 <main class="contenuto">
+{{with .Avvisi}}<aside class="esito avviso" aria-label="Avvisi sugli Originali">{{range .}}<p class="ma0">{{.}}.</p>{{end}}
+  <p class="ma0"><a class="link" href="originali">Originali</a></p></aside>{{end}}
 <h1 class="f3 lh-title mt3 mb3">{{.Titolo}}</h1>
 {{end}}
 

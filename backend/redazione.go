@@ -105,10 +105,12 @@ type redazione struct {
 	opz   opzioniBuild // le opzioni del build, per le immagini nella scheda (#55)
 
 	rigenera *rigeneratore // nil: niente «Rigenera le Varianti» (#138)
+	copie    *copiatore    // nil senza GERBILLO_STORE_GERBILLO: niente copie remote né pagina degli Originali (#186)
 
 	nominatim *nominatim // nil: le aree delle Entità non si propongono (#62)
 
 	correzioni *archivioCorrezioni // nil senza GERBILLO_STATE: niente Correzioni (#45)
+	codaLunga  atomic.Bool         // già avvisato che la coda supera sogliaCoda (ADR 0023)
 
 	mu              sync.Mutex
 	inCorso, ancora bool
@@ -515,6 +517,7 @@ type corpoFotoBackend struct {
 	Coda            *codaFoto // «Da sistemare» una alla volta (#128)
 	Azione          string    // dove manda il modulo: nella coda porta con sé filtro e visti
 	Rigenera        bool      // «Rigenera le Varianti»: c'è, e la Foto è pubblica (#138)
+	CopiaLocale     bool      // per l'admin: la Foto ha la copia locale, che si può cancellare (#186)
 	Impronta        string    // del file di arricchimento da cui parte il modulo (#86)
 	Pubblica, Build string
 	Errore, Salvato string
@@ -662,6 +665,9 @@ func (r *redazione) foto(w http.ResponseWriter, req *http.Request) {
 			_, c.Rigenera, _ = st.foto(filepath.Join(r.contenuti, "importazione", fileFoto(pid)))
 		}
 	}
+	if r.copie != nil && utenteDi(req).Admin() {
+		c.CopiaLocale = slices.ContainsFunc(pub.Original, func(v voceOriginale) bool { return v.Store == storeGerbillo })
+	}
 	c.Build = r.statoBuild()
 	c.Testata = r.testataDi(pub)
 	if req.Method == http.MethodPost && daHtmx(req) {
@@ -741,7 +747,8 @@ func (r *redazione) admin(w http.ResponseWriter, req *http.Request) {
 	}
 	idx := r.indiceCorrente()
 	mostraPagina(w, req, "home", "Gerbillo", corpoHome{Build: r.statoBuild(), Aggiornato: aggiornatoAlle(idx),
-		Filtri: filtro{}.vociDaSistemare(idx), Totale: len(idx.Foto), Admin: utenteDi(req).Admin(), Avvisi: idx.Avvisi, Correzioni: r.quanteInCoda()})
+		Filtri: filtro{}.vociDaSistemare(idx), Totale: len(idx.Foto), Admin: utenteDi(req).Admin(), Avvisi: idx.Avvisi, Correzioni: r.quanteInCoda(),
+		Originali: r.copie != nil && utenteDi(req).Admin()})
 }
 
 // ricalcola rilancia il build completo, e con lui l'indice. Solo per l'admin.
@@ -806,9 +813,22 @@ func redazioneAnteprima(seme, contenuti, dist, modifiche, indiceRed string) (*re
 	if err != nil {
 		return nil, err
 	}
+	store := storeDaAmbiente()
 	r := &redazione{contenuti: contenuti, indice: filepath.Join(seme, "indice.json"),
 		fileIndice: indiceRed, semeIndice: filepath.Join(seme, "redazione.json"), opz: opz,
-		rigenera: nuovoRigeneratore(storeDaAmbiente(), os.Getenv("GERBILLO_VARIANTS")), nominatim: nominatimDaAmbiente()}
+		rigenera: nuovoRigeneratore(store, os.Getenv("GERBILLO_VARIANTS")), nominatim: nominatimDaAmbiente()}
+	if dir := store.radici[storeGerbillo]; dir != "" {
+		// Nell'anteprima le copie locali di prova vengono dal seme, la prima volta (#186).
+		if da := filepath.Join(seme, "originals"); esiste(da) && !esiste(filepath.Join(dir, ".dal-seme")) {
+			if err := os.CopyFS(dir, os.DirFS(da)); err != nil {
+				return nil, fmt.Errorf("copie locali dal seme: %w", err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, ".dal-seme"), nil, 0o644); err != nil {
+				return nil, err
+			}
+		}
+		r.copie = nuovoCopiatore(r, store, os.Getenv("GERBILLO_CACHE"))
+	}
 	if s := os.Getenv("GERBILLO_STATE"); s != "" {
 		r.correzioni = &archivioCorrezioni{dir: filepath.Join(s, "correzioni")}
 	}

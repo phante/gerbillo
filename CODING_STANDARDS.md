@@ -25,6 +25,7 @@ Formattazione e segnalazioni di `go vet` e `staticcheck` sono compito degli stru
 - Si costruisce solo quello che la issue chiede. Campi, parametri o funzioni per una issue successiva aspettano quella issue.
 - Una scorciatoia o un rinvio voluti hanno un commento `ponytail:`. Il commento dice il limite e la issue o la condizione che lo toglie, per esempio `// ponytail: due rename, non atomico; uno symlink da scambiare se il 404 di un istante dà fastidio`.
 - Il codice usato solo dai test sta nei file `_test.go`.
+- Telegram è solo per quello che chiede l'attenzione immediata dell'admin: un processo che si avvia, un errore che crea problemi, una coda di moderazione diventata lunga. Il resto va nella fascia del Backend o in una mail. Un messaggio è conciso, ha tutto in un colpo solo e copre una fase intera: i controlli all'avvio sono un messaggio solo, con una riga per voce e ✅ o ❌. Un'elaborazione lunga in blocco avvisa all'inizio e alla fine, mai per ogni Foto. Vale anche per gli script del server e per la pipeline; fanno eccezione solo i limiti tecnici, come i passi della pipeline che non si parlano fra loro (ADR 0023).
 
 ## Nomi e tipi
 

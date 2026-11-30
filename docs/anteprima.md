@@ -27,7 +27,7 @@ Prima di PR e push si prova sul Mac con `scripts/locale.sh` (o `mise run …`). 
 
 ## Anteprima
 
-- Ogni push avvia GitHub Actions (`.github/workflows/anteprima.yml`), che pubblica `ghcr.io/phante/gerbillo:dev`. Su Telegram arriva un messaggio solo se la build fallisce; se riesce, l'avviso è il messaggio con il link di accesso nuovo, mandato dal container quando riparte con l'immagine aggiornata (riporta branch e commit).
+- Ogni push avvia GitHub Actions (`.github/workflows/anteprima.yml`), che pubblica `ghcr.io/phante/gerbillo:dev`. Su Telegram arriva un messaggio solo se la build fallisce; se riesce, l'avviso è il messaggio di avvio, mandato dal container quando riparte con l'immagine aggiornata: uno solo, con branch e commit, il link di accesso nuovo e lo stato degli store degli Originali (✅ o ❌ per ognuno).
 - Entro circa un minuto, l'anteprima è su `https://dev.progettodighe.it/gerbillo/`. Branch e commit sono nella striscia gialla.
 - L'admin è su `/gerbillo/admin/`. Si entra dal link «Entra nel Backend» che arriva su Telegram (#141): nuovo a ogni avvio, vale fino al riavvio successivo e si può aprire più volte. A ogni deploy il timer del server cancella il messaggio vecchio. Dopo il link si sceglie con chi entrare (Amministratore, Moderatore, *Gallery unlimited*, utente nuovo); con «Esci» si cambia.
 - Senza account del forum si entra anche con il link via mail (#142): «entra con la mail» nella pagina d'accesso. L'SMTP è l'account `gerbillo@progettodighe.it` in `/etc/gerbillo-dev.env`. L'esterno ha il Gruppo di default (`upload`, con la coda), quindi non vede il Backend; anagrafica e sessioni stanno in `/tmp` e si perdono a ogni deploy.

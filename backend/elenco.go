@@ -319,7 +319,8 @@ type corpoHome struct {
 	Totale     int
 	Admin      bool
 	Avvisi     []string
-	Correzioni int // il contatore della coda (#46)
+	Correzioni int  // il contatore della coda (#46)
+	Originali  bool // il link alla pagina degli Originali, per l'admin (#186)
 }
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }

@@ -16,7 +16,7 @@ func svuota(t *testing.T, nomi ...string) {
 // #131: un comando a cui manca una variabile obbligatoria si ferma e la nomina.
 func TestVariabiliMancanti(t *testing.T) {
 	svuota(t, "GERBILLO_CONTENTS", "GERBILLO_DIST", "GERBILLO_INDEX", "GERBILLO_STORE_COPPERMINE", "GERBILLO_VARIANTS",
-		"GERBILLO_URL", "GERBILLO_BRIDGE", "GERBILLO_FORUM_COOKIE", "GERBILLO_SEED", "GERBILLO_DIST_EDITS", "GERBILLO_EDITORIAL_INDEX")
+		"GERBILLO_URL", "GERBILLO_BRIDGE", "GERBILLO_FORUM_COOKIE", "GERBILLO_SEED", "GERBILLO_DIST_EDITS", "GERBILLO_EDITORIAL_INDEX", "GERBILLO_STORE_GERBILLO")
 	serve := func([]string) error { _, err := leggiConfigServe(); return err }
 	for _, c := range []struct {
 		nome   string
@@ -28,7 +28,7 @@ func TestVariabiliMancanti(t *testing.T) {
 		{"varianti", generaVarianti, nil, []string{"GERBILLO_CONTENTS", "GERBILLO_STORE_COPPERMINE", "GERBILLO_VARIANTS"}},
 		{"serve", serve, nil, []string{"GERBILLO_DIST", "GERBILLO_URL"}},
 		{"serve col bridge", serve, func() { t.Setenv("GERBILLO_BRIDGE", "http://127.0.0.1/") }, []string{"GERBILLO_FORUM_COOKIE"}},
-		{"serve col seme", serve, func() { t.Setenv("GERBILLO_SEED", "/seme") }, []string{"GERBILLO_CONTENTS", "GERBILLO_DIST_EDITS", "GERBILLO_EDITORIAL_INDEX"}},
+		{"serve col seme", serve, func() { t.Setenv("GERBILLO_SEED", "/seme") }, []string{"GERBILLO_CONTENTS", "GERBILLO_DIST_EDITS", "GERBILLO_EDITORIAL_INDEX", "GERBILLO_STORE_GERBILLO"}},
 	} {
 		if c.prima != nil {
 			c.prima()

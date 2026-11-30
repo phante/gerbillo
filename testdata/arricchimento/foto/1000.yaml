@@ -1,0 +1,9 @@
+# Copia locale di prova (#186): l'Originale sintetico in testdata/originals/, che la coda copia
+# sugli store remoti. La voce coppermine resta prima, per le immagini dell'anteprima.
+original:
+    - store: coppermine
+      path: userpics/10029/Da_valle_con_restituzione_mezzofondo.JPG
+      sha256: ea18cef874ddc287797ca60a1acc10425f84896bb4c550a786cc1c1dab6d95f5
+    - store: gerbillo
+      path: 2026/11/1000.jpg
+      sha256: f59f348fd7e040244b625003eb930011634ff0a25063937509fb7f3e6133549a
