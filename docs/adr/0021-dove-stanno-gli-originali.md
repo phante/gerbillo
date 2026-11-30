@@ -21,7 +21,7 @@ original:
 
 - **Una voce per ogni copia che esiste**, con lo store, il percorso relativo e l'impronta di quel file.
 - **Si legge dall'alto.** Gerbillo prova la prima voce; se lo store non risponde o l'impronta non coincide, passa alla successiva. L'ordine è quello scritto: nessuna configurazione dice come leggere il dato.
-- **Nel YAML solo nomi logici.** Gli store e il loro tipo sono un elenco chiuso nel codice; l'ambiente dice solo dove stanno (cartella, bucket, credenziali), come in ADR 0020: `GERBILLO_STORE_<NOME>` per le cartelle, `GERBILLO_STORE_<NOME>_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY` per gli store remoti. Cambiare bucket è una variabile, non 25.000 YAML; un fornitore nuovo è codice (rivisto il 29/11/2026).
+- **Nel YAML solo nomi logici.** Gli store e il loro tipo sono un elenco chiuso nel codice; la configurazione dice solo dove stanno, come in ADR 0028: lo store `gerbillo` è sempre `originals/` dentro `GERBILLO_DATA`, gli altri sono la chiave `stores` di `config/gerbillo.yaml` (endpoint, bucket, regione) e le credenziali in `config/secrets.yaml`. Cambiare bucket è una riga di configurazione, non 25.000 YAML; un fornitore nuovo è codice (rivisto il 29/11/2026).
 - **Il campo non si pubblica** nella Gallery.
 
 ## Store
