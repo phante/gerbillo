@@ -12,5 +12,7 @@ _.file = ".env"
 run = "scripts/locale.sh data"
 [tasks.start]
 run = "scripts/locale.sh start"
+[tasks.forum]
+run = "scripts/locale.sh forum"
 [tasks.verify]
 run = "scripts/locale.sh verify"
