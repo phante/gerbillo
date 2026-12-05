@@ -65,8 +65,10 @@ func main() {
 type configServe struct {
 	dist, addr, prefisso string
 	// Con bridge l'utente corrente è quello del forum (#66); senza, nell'anteprima, è chi si
-	// sceglie dopo il link di accesso mandato su Telegram (#141).
+	// sceglie dopo il link di accesso mandato su Telegram (#141). Con preview_link: true (solo dev)
+	// valgono tutti e due (#44).
 	bridge, forumLogin, forumCookie, url string
+	anteprima                            bool
 	// Gruppi da config/groups.yaml (ADR 0022, #140): un file sbagliato ferma l'avvio.
 	gruppi gruppiUtenti
 	// Con smtp.host, anche l'accesso con link via mail (#142).
@@ -77,9 +79,11 @@ func leggiConfigServe() (configServe, error) {
 	var a configurazione
 	c := configServe{dist: a.dentro("dist"), addr: confOr("addr", ":8080"), prefisso: cfg["prefix"],
 		bridge: cfg["bridge"], forumLogin: cfg["forum_login"]}
+	c.anteprima = c.bridge == "" || cfg["preview_link"] == "true"
 	if c.bridge != "" {
 		c.forumCookie = a.serve("forum_cookie")
-	} else {
+	}
+	if c.anteprima {
 		c.url = a.serve("url")
 	}
 	// Prima le chiavi che mancano: senza GERBILLO_DATA anche groups.yaml manca.
@@ -108,13 +112,16 @@ func serve() error {
 	}
 	var uc utenteCorrente
 	var link string
+	var b *bridgeForum
 	if c.bridge != "" {
-		uc = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
-	} else {
+		b = nuovoBridge(c.bridge, c.forumLogin, c.forumCookie, c.gruppi)
+		uc = b
+	}
+	if c.anteprima {
 		var l *linkAnteprima
 		l, link = nuovoLinkAnteprima(c.url, c.gruppi)
 		// Senza bridge il forum non fa entrare, ma la pagina d'accesso si vede come in produzione.
-		l.forum = c.forumLogin
+		l.forum, l.bridge = c.forumLogin, b
 		uc = l
 	}
 	if c.mail != nil {

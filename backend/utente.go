@@ -158,6 +158,8 @@ type linkAnteprima struct {
 	token  string
 	gruppi gruppiUtenti
 	forum  string // forum_login, solo per mostrare il pulsante del forum
+	// Con preview_link (dev, #44) anche il bridge: chi è entrato nel forum di dev è riconosciuto.
+	bridge *bridgeForum
 }
 
 // nuovoLinkAnteprima genera il token e restituisce anche il link, che va nel messaggio di avvio
@@ -197,6 +199,11 @@ func (l *linkAnteprima) accedi(w http.ResponseWriter, r *http.Request) {
 }
 
 func (l *linkAnteprima) Utente(r *http.Request) *utente {
+	if l.bridge != nil {
+		if u := l.bridge.Utente(r); u != nil {
+			return u
+		}
+	}
 	if !l.entrato(r) {
 		return nil
 	}
@@ -232,7 +239,11 @@ func (l *linkAnteprima) Accedi(w http.ResponseWriter, r *http.Request) {
 		`<form method="post" class="flex flex-wrap gap2">`+bottoni.String()+`</form>`)
 }
 
-// Esci toglie solo la scelta: il cookie di accesso resta, e rientrando si sceglie di nuovo.
-func (l *linkAnteprima) Esci(w http.ResponseWriter, _ *http.Request) {
+// Esci toglie solo la scelta: il cookie di accesso resta, e rientrando si sceglie di nuovo. Con il
+// bridge chiude anche la sessione del forum.
+func (l *linkAnteprima) Esci(w http.ResponseWriter, r *http.Request) {
+	if l.bridge != nil {
+		l.bridge.Esci(w, r)
+	}
 	http.SetCookie(w, &http.Cookie{Name: cookieAnteprima, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }

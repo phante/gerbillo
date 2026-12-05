@@ -15,6 +15,10 @@ ENV=/etc/gerbillo-dev.env
 DATI=/var/lib/gerbillo/dev
 UTENTE=65532:65532
 SOGLIA_SWAP_MB=1500
+# Rete propria (#44): nginx ascolta sul suo gateway per il bridge del forum di dev, e solo da lì.
+# Subnet fissa, perché la scrive anche Ansible (progettodighe-server, ruolo progettodighe_it).
+RETE=gerbillo-dev
+SUBNET=172.30.90.0/24
 mkdir -p "$DIR/stato"
 # shellcheck disable=SC1090
 . "$ENV"
@@ -56,8 +60,9 @@ avvia() {
   cancella_password
   docker rm -f "$NOME" >/dev/null 2>&1
   dati_di_prova
+  docker network inspect "$RETE" >/dev/null 2>&1 || docker network create --subnet "$SUBNET" "$RETE" >/dev/null
   docker run -d --name "$NOME" --restart unless-stopped \
-    -p 127.0.0.1:8090:8080 \
+    --network "$RETE" -p 127.0.0.1:8090:8080 \
     --memory 384m --memory-swap 384m --cpus 0.5 --pids-limit 256 \
     --cap-drop=ALL --security-opt no-new-privileges \
     --read-only --tmpfs /tmp:size=200m \
