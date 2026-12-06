@@ -10,6 +10,12 @@ stores:
   coppermine: https://progettodighe.it/gallery/albums/
 banner: "{version}"
 host_status: /stato/stato.json
+# Il bridge verso il forum di dev (#44): nginx ascolta sul gateway della rete gerbillo-dev
+# (gerbillo-dev-aggiorna.sh) e passa a PHP REMOTE_ADDR 127.0.0.1. Il link di Telegram resta.
+bridge: http://172.30.90.1:8096/forum/app.php/gerbillo/utente
+forum_cookie: phpbb3dev_brrc7
+forum_login: https://dev.progettodighe.it/forum/ucp.php?mode=login
+preview_link: true
 telegram:
   chat_id: 21449581
 # Solo con la password nel vault, come oggi in /etc/gerbillo-dev.env.

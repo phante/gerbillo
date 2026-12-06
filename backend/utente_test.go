@@ -127,6 +127,25 @@ func TestLinkAnteprima(t *testing.T) {
 	}
 }
 
+// #44: con preview_link su dev valgono sia il forum sia il link; Esci chiude anche il forum.
+func TestLinkAnteprimaConBridge(t *testing.T) {
+	b, _, _ := bridgeFinto(t, http.StatusOK, rispostaModeratore)
+	l := &linkAnteprima{token: "segreto", gruppi: gruppiProva(t), bridge: b}
+	if u := l.Utente(richiestaForum()); u == nil || u.ID != "forum:8" {
+		t.Fatalf("dal forum: %+v", u)
+	}
+	r := httptest.NewRequest("GET", "/admin/", nil)
+	r.AddCookie(&http.Cookie{Name: cookieAccesso, Value: "segreto"})
+	r.AddCookie(&http.Cookie{Name: cookieAnteprima, Value: "admin"})
+	if u := l.Utente(r); u == nil || u.ID != "forum:"+idAdminAnteprima {
+		t.Errorf("dal link: %+v", u)
+	}
+	l.Esci(httptest.NewRecorder(), richiestaForum())
+	if _, ok := b.sessioni["abc"]; ok {
+		t.Error("Esci non ha chiuso la sessione del forum")
+	}
+}
+
 // Con il bridge la rotta del link non esiste; con l'anteprima sì.
 func TestRottaAccedi(t *testing.T) {
 	for _, c := range []struct {

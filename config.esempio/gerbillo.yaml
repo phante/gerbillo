@@ -11,6 +11,8 @@ url: https://dev.progettodighe.it/gerbillo/
 # prefix: /gerbillo/
 # Con il forum (ADR 0008): URL del controller del bridge, su 127.0.0.1
 # bridge: ""
+# Solo dev: con bridge resta anche il link di accesso dell'anteprima (Telegram), e serve url
+# preview_link: false
 # Obbligatoria con bridge
 # forum_cookie: phpbb3_brrc7
 # Pagina di accesso del forum. Senza bridge (anteprima) mostra solo il pulsante, che non fa entrare.

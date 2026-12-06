@@ -11,10 +11,12 @@
 #             GERBILLO_SMTP_* in .env, le stesse dell'anteprima. Le legge solo questo script, che
 #             le scrive nella config/ del Backend (ADR 0028). Per provare, chiedi il link per
 #             gallery@progettodighe.it.
+#   forum     il Backend su 8091 con il bridge verso un phpBB vero su 8095 (scripts/forum-locale.sh):
+#             si entra dal forum con gli utenti di prova. Senza Air: si riavvia a mano.
 #   verify    gli stessi controlli del job test della CI (.github/workflows/anteprima.yml).
 #             Playwright avvia un Backend suo su 8093, con dati nuovi, e lo spegne alla fine:
 #             start può restare acceso. Il server finto delle immagini (8092) è in comune.
-# Con mise: mise run data | start | verify.
+# Con mise: mise run data | start | forum | verify.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Il Backend legge solo GERBILLO_DATA, che scrive e2e/avvia.sh: via quella di un .env vecchio.
@@ -48,6 +50,19 @@ start)
   fi
   DATI=$(mktemp -d) CONFIG=$config SEGRETI=$segreti GERBILLO_BIN=tmp/air/gerbillo PORTA=8091 air
   ;;
+forum)
+  # Il Backend con il bridge su un phpBB vero (scripts/forum-locale.sh): si entra dal forum, con
+  # gli utenti di prova. Senza Air: si riavvia a mano.
+  [ -f prova/config/groups.yaml ] && [ -f prova/dist/index.html ] || "$0" data
+  finto
+  scripts/forum-locale.sh & forum=$!
+  trap 'kill $forum ${finto:-} 2>/dev/null' EXIT
+  until curl -sf -o /dev/null http://127.0.0.1:8095/; do sleep 1; done
+  echo "Backend: http://127.0.0.1:8091/gerbillo/admin/ (entra prima dal forum)"
+  CONFIG="bridge: http://127.0.0.1:8095/app.php/gerbillo/utente
+forum_cookie: phpbb3_locale
+forum_login: 'http://127.0.0.1:8095/ucp.php?mode=login'" PORTA=8091 e2e/avvia.sh
+  ;;
 verify)
   (cd backend
     go vet ./...
@@ -65,7 +80,7 @@ verify)
     npx playwright test)
   ;;
 *)
-  echo "uso: scripts/locale.sh data | start | verify" >&2
+  echo "uso: scripts/locale.sh data | start | forum | verify" >&2
   exit 2
   ;;
 esac

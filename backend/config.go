@@ -30,7 +30,7 @@ var chiaviConfig = map[string]bool{
 	"base": false, "public_url": false, "site_url": false, "albums_url": false, "banner": false,
 	"mysql.user": false, "mysql.password": true, "mysql.socket": false, "mysql.addr": false,
 	"mysql.db_gallery": false, "mysql.db_forum": false, "mysql.ssh_host": false, "sync_every": false,
-	"bridge": false, "forum_login": false, "forum_cookie": false,
+	"bridge": false, "preview_link": false, "forum_login": false, "forum_cookie": false,
 	"smtp.host": false, "smtp.port": false, "smtp.user": false, "smtp.password": true, "smtp.from": false,
 	"mail.session": false, "mail.per_address": false, "mail.per_ip": false, "mail.link_minutes": false,
 	"telegram.token": true, "telegram.chat_id": false,
